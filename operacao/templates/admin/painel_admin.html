@@ -1,0 +1,84 @@
+{% extends "admin/index.html" %}
+{% load i18n log %}
+
+{% block title %}Painel administrativo | Gestão de turno{% endblock %}
+{% block content_title %}{% endblock %}
+{% block sidebar %}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+body.dashboard #content { box-sizing: border-box; width: 100%; max-width: 1440px; margin-inline: auto; }
+body.dashboard #content-main { float: none; }
+.gt-admin { --gt-accent: #165b70; --gt-accent-2: #102f46; color: var(--body-fg); }
+.gt-admin * { box-sizing: border-box; }
+.gt-admin .gt-hero { padding: clamp(18px, 4vw, 40px); border-radius: 16px; background: linear-gradient(120deg,var(--gt-accent-2),var(--gt-accent)); color: #fff; margin-bottom: 22px; }
+.gt-admin .gt-hero h1 { color: inherit; font-size: clamp(26px, 4vw, 39px); font-weight: 700; line-height: 1.1; margin: 0 0 12px; }
+.gt-admin .gt-hero p { margin: 0; color: #e2f3fa; }
+.gt-admin .gt-hero .gt-kicker { text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: .14em; margin-bottom: 12px; }
+.gt-admin .gt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 32%); gap: 20px; align-items: start; }
+.gt-admin .gt-stack { display: grid; gap: 16px; min-width: 0; }
+.gt-admin .gt-panel { border: 1px solid var(--hairline-color); border-radius: 12px; background: var(--body-bg); min-width: 0; }
+.gt-admin .gt-panel h2 { font-size: 16px; font-weight: 700; line-height: 1.3; color: var(--body-fg); margin: 0; padding: 14px 16px; background: var(--darkened-bg); border-radius: 11px 11px 0 0; border-bottom: 1px solid var(--hairline-color); overflow-wrap: anywhere; }
+.gt-admin .gt-list { list-style: none; margin: 0; padding: 0; }
+.gt-admin .gt-list > li { list-style: none; padding: 10px 16px; margin: 0; overflow-wrap: anywhere; }
+.gt-admin .gt-list > li + li { border-top: 1px solid var(--hairline-color); }
+.gt-admin .gt-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.gt-admin .gt-label { font-size: 14px; font-weight: 650; }
+.gt-admin .gt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.gt-admin .gt-actions a { padding: 5px 9px; border: 1px solid var(--hairline-color); border-radius: 7px; line-height: 1.4; background: var(--darkened-bg); }
+.gt-admin .gt-actions a:hover { border-color: var(--link-fg); }
+.gt-admin a:focus-visible { outline: 2px solid var(--link-fg); outline-offset: 2px; }
+.gt-admin .gt-meta { display: block; margin-top: 3px; color: var(--body-quiet-color); font-size: 12px; }
+.gt-admin .gt-empty { padding: 12px 16px; margin: 0; color: var(--body-quiet-color); }
+@media (max-width: 760px) { .gt-admin .gt-grid { grid-template-columns: minmax(0,1fr); } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="gt-admin">
+  <header class="gt-hero">
+    <p class="gt-kicker">Gestão de turno</p>
+    <h1>Painel administrativo</h1>
+    <p>Gerencie os cadastros, os quadros e os acessos da operação.</p>
+  </header>
+  <div class="gt-grid">
+    <div class="gt-stack">
+      {% for app in app_list %}
+        <section class="gt-panel" aria-labelledby="gt-app-{{ app.app_label }}">
+          <h2 id="gt-app-{{ app.app_label }}"><a href="{{ app.app_url }}">{% if app.app_label == 'operacao' %}Operação{% else %}{{ app.name }}{% endif %}</a></h2>
+          <ul class="gt-list">
+            {% for model in app.models %}
+              <li class="gt-row">
+                {% if model.admin_url %}<a class="gt-label" href="{{ model.admin_url }}">{{ model.name }}</a>{% else %}<span class="gt-label">{{ model.name }}</span>{% endif %}
+                <div class="gt-actions">
+                  {% if model.add_url %}<a href="{{ model.add_url }}" aria-label="Adicionar: {{ model.name }}">Adicionar</a>{% endif %}
+                  {% if model.admin_url %}
+                    {% if model.view_only %}<a href="{{ model.admin_url }}" aria-label="Consultar: {{ model.name }}">Consultar</a>
+                    {% else %}<a href="{{ model.admin_url }}" aria-label="Gerenciar: {{ model.name }}">Gerenciar</a>{% endif %}
+                  {% endif %}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% empty %}
+        <p class="gt-empty">Nenhuma seção administrativa está disponível para o seu perfil.</p>
+      {% endfor %}
+    </div>
+    <aside class="gt-panel" aria-labelledby="gt-atividade">
+      <h2 id="gt-atividade">Minhas ações recentes</h2>
+      {% get_admin_log 8 as gt_log for_user user %}
+      {% if gt_log %}
+        <ul class="gt-list">
+          {% for entry in gt_log %}
+            <li>
+              {% if entry.is_deletion or not entry.get_admin_url %}<span>{{ entry.object_repr }}</span>{% else %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}
+              <time class="gt-meta" datetime="{{ entry.action_time|date:'c' }}">{{ entry.action_time|date:'d/m/Y H:i' }}</time>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="gt-empty">Nenhuma ação recente.</p>{% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

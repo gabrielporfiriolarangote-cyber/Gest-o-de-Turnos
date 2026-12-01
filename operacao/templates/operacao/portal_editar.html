@@ -1,0 +1,4 @@
+{% extends "operacao/portal_base.html" %}
+{% block title %}Cadastro de colaboradores · Gestão de Turnos{% endblock %}
+{% block content %}<section class="portal-card"><p class="portal-eyebrow">Cadastro de colaboradores</p><h1>{% if pessoa %}Editar colaborador{% else %}Novo colaborador{% endif %}</h1><p class="portal-lead">Preencha os dados do colaborador e salve o cadastro.</p>
+<form method="post">{% csrf_token %}<div class="portal-fields">{{ form.as_div }}</div><div class="portal-actions"><button class="button" type="submit">Salvar cadastro</button><a href="{% url 'operacao:colaboradores' %}">Consultar colaboradores</a></div></form></section>{% endblock %}

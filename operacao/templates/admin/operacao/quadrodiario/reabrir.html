@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p><strong>{{ quadro }}</strong></p>
+<p>A reabertura preservará os lançamentos atuais e registrará uma cópia do fechamento anterior. Faça a correção na tela operacional e finalize novamente.</p>
+{% if quadro.finalizado %}
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<input type="submit" value="Confirmar reabertura" class="default">
+</form>
+{% else %}<p>Este quadro já está em aberto.</p>{% endif %}
+<p><a href="{% url 'admin:operacao_quadrodiario_changelist' %}">Voltar aos quadros diários</a></p>
+{% endblock %}

@@ -1,0 +1,1330 @@
+{% extends "operacao/portal_base.html" %}
+
+{% block title %}Quadro diário — {{ quadro }}{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        #form-quadro button.button {
+            font-size: 14px;
+            padding: 12px 20px;
+            min-height: 44px;
+            line-height: 0.6;
+            border-radius: 6px;
+        }
+
+        #estacao-lote {
+            font-size: 14px;
+            padding: 10px 12px;
+            min-height: 44px;
+        }
+
+    /* Mantém os rádios padrão no formulário sem exibi-los. */
+    .situacao-opcoes label[hidden],
+    .estacao-opcoes label[hidden],
+    .motivo-opcoes label[hidden] { display: none !important; }
+
+    /* Layout em 1 linha super clean */
+    .situacao-opcoes,
+    .estacao-opcoes,
+    .motivo-opcoes {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: center;
+        align-items: center;
+        gap: 4px 10px;
+        font-size: 11px;
+        white-space: nowrap;
+        margin: 0 auto;
+    }
+
+    .situacao-opcoes label,
+    .estacao-opcoes label,
+    .motivo-opcoes label {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        cursor: pointer;
+        margin: 0;
+        padding: 3px 6px;
+        border-radius: 4px;
+        transition: background 0.15s ease;
+        user-select: none;
+    }
+
+    .situacao-opcoes label:hover,
+    .estacao-opcoes label:hover,
+    .motivo-opcoes label:hover {
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .situacao-opcoes input,
+    .estacao-opcoes input,
+    .motivo-opcoes input {
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .col-centro {
+        text-align: center !important;
+        position: relative;
+    }
+
+    /* Tooltip informativo discreto no cabeçalho */
+    .tooltip-container {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 6px;
+        cursor: pointer;
+        vertical-align: middle;
+        outline: none;
+    }
+
+    .info-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 17px;
+        font-size: 11px;
+        font-family: monospace, sans-serif;
+        font-weight: bold;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.15);
+        color: var(--body-fg, #fff);
+        transition: background 0.2s, transform 0.2s;
+    }
+
+    .tooltip-container:hover .info-icon,
+    .tooltip-container:focus .info-icon {
+        background: var(--primary, #0c4b33);
+        transform: scale(1.1);
+    }
+
+    .tooltip-box {
+        visibility: hidden;
+        opacity: 0;
+        position: absolute;
+        top: 130%;
+        left: 50%;
+        transform: translateX(-50%) translateY(4px);
+        background: #1e1e1e;
+        color: #f0f0f0;
+        border: 1px solid var(--hairline-color, #444);
+        border-radius: 6px;
+        padding: 10px 14px;
+        font-size: 11px;
+        font-weight: normal;
+        text-transform: none;
+        line-height: 1.5;
+        white-space: normal;
+        min-width: 200px;
+        max-width: 320px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+        z-index: 1000;
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+        text-align: left;
+        pointer-events: none;
+    }
+
+    .tooltip-box strong {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 12px;
+        color: #fff;
+        border-bottom: 1px solid rgba(255,255,255,0.12);
+        padding-bottom: 4px;
+    }
+
+    .tooltip-item {
+        display: block;
+        margin: 2px 0;
+    }
+    .tooltip-item b {
+        color: #79aec8;
+        display: inline-block;
+        min-width: 36px;
+    }
+
+    .tooltip-container:hover .tooltip-box,
+    .tooltip-container:focus .tooltip-box,
+    .tooltip-container:focus-within .tooltip-box {
+        visibility: visible;
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+    
+    /* Tabela responsiva sem rolagem interna */
+    .tabela-colaboradores-container {
+        container-type: inline-size;
+        border: 1px solid var(--hairline-color, rgba(255, 255, 255, 0.15));
+        border-radius: 6px;
+        position: relative;
+        margin-bottom: 20px;
+    }
+
+    .tabela-colaboradores-container table {
+        width: 100% !important;
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: fixed;
+    }
+
+    .tabela-colaboradores-container thead th {
+        position: sticky;
+        top: 0;
+        z-index: 25;
+        background: var(--darkened-bg, #212121);
+        border-bottom: 2px solid var(--hairline-color, rgba(255, 255, 255, 0.2));
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .tabela-colaboradores-container td {
+        border-bottom: 1px solid var(--hairline-color, rgba(255, 255, 255, 0.08));
+    }
+
+
+    .info-colab { margin-left: 0; gap: 6px; white-space: nowrap; }
+    .info-colab > strong { white-space: nowrap; }
+    .info-colab .info-icon { opacity: .55; }
+    .info-colab:hover .info-icon, .info-colab:focus .info-icon { opacity: 1; }
+    .tooltip-box.tooltip-lado { top: 50%; left: 100%; margin-left: 8px; transform: translateY(-50%); min-width: 190px; white-space: nowrap; }
+    .info-colab:hover .tooltip-box.tooltip-lado, .info-colab:focus .tooltip-box.tooltip-lado { transform: translateY(-50%); }
+    .tooltip-item b { min-width: 64px; }
+
+    /* Divisórias verticais discretas entre as colunas */
+    .tabela-colaboradores-container th,
+    .tabela-colaboradores-container td {
+        padding: 8px 14px;
+    }
+
+    .tabela-colaboradores-container .col-separador {
+        border-left: 1px solid var(--hairline-color, rgba(255, 255, 255, 0.15));
+    }
+
+    #content:has(.tabela-colaboradores-container) { box-sizing: border-box; min-width: 0; }
+    .tabela-colaboradores-container th,
+    .tabela-colaboradores-container td {
+        padding: 6px clamp(4px, 0.65vw, 10px);
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+    .tabela-colaboradores-container .col-check { width: 2rem; text-align: center; }
+    .tabela-colaboradores-container .quadro-editavel .col-situacao { width: 13%; }
+    .tabela-colaboradores-container .quadro-editavel .col-estacao { width: 38%; }
+    .tabela-colaboradores-container .quadro-editavel .col-motivo { width: 24%; }
+    .info-colab { display: flex; justify-content: flex-start; min-width: 0; }
+    .info-colab > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .info-colab > .info-icon { flex: 0 0 17px; }
+    .tooltip-box.tooltip-lado {
+        left: 0; top: 100%; margin-left: 0; transform: none;
+        box-sizing: border-box; width: min(300px, 100cqw); min-width: 0;
+        white-space: normal; overflow-wrap: anywhere;
+    }
+    .info-colab:hover .tooltip-box.tooltip-lado,
+    .info-colab:focus .tooltip-box.tooltip-lado { transform: none; }
+    .tabela-colaboradores-container #tooltip-motivo { left: auto; right: 0; transform: none; }
+    .situacao-opcoes, .estacao-opcoes, .motivo-opcoes { flex-wrap: wrap; gap: 3px 5px; }
+    .situacao-opcoes label, .estacao-opcoes label, .motivo-opcoes label {
+        padding: 3px 1px; white-space: nowrap; overflow-wrap: normal;
+    }
+    .quadro-campo { display: none; }
+
+    @container (max-width: 760px) {
+        .tabela-colaboradores-container table,
+        .tabela-colaboradores-container thead,
+        .tabela-colaboradores-container tbody { display: block; }
+        .tabela-colaboradores-container thead tr { display: flex; flex-wrap: wrap; }
+        .tabela-colaboradores-container thead th {
+            position: static; box-shadow: none; border: 0; width: auto !important;
+        }
+        .tabela-colaboradores-container thead .col-texto { display: none; }
+        .tabela-colaboradores-container tbody tr {
+            display: grid; grid-template-columns: auto minmax(0, 1fr);
+            padding: 6px; border-top: 1px solid var(--hairline-color);
+        }
+        .tabela-colaboradores-container tbody td {
+            grid-column: 1 / -1; min-width: 0; border: 0;
+            text-align: left !important;
+        }
+        .tabela-colaboradores-container .quadro-editavel td.col-check { grid-column: 1; }
+        .tabela-colaboradores-container .quadro-editavel td.col-nome { grid-column: 2; }
+        .tabela-colaboradores-container .quadro-campo { display: block; font-weight: 600; }
+        .tabela-colaboradores-container .tooltip-box:not(.tooltip-lado) {
+            width: min(160px, 52cqw); min-width: 0; box-sizing: border-box;
+        }
+        .situacao-opcoes, .estacao-opcoes, .motivo-opcoes { justify-content: flex-start; }
+    }
+
+    @media screen {
+        .tabela-colaboradores-container.quadro-com-rolagem {
+            max-height: var(--quadro-altura-visivel, none);
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-gutter: stable;
+        }
+        @container (max-width: 760px) {
+            .tabela-colaboradores-container.quadro-com-rolagem thead {
+                position: sticky;
+                top: 0;
+                z-index: 25;
+                background: var(--darkened-bg, #212121);
+            }
+        }
+    }
+
+    /* Linhas alternadas: 1 branca, 2 cinza claro... */
+    .tabela-colaboradores-container tbody tr.linha-colaborador { background: #ffffff; }
+    .tabela-colaboradores-container tbody tr.linha-colaborador:nth-of-type(even) { background: #eef1f5; }
+    .tabela-colaboradores-container tbody tr.linha-colaborador:hover { background: #e2eef5; }
+    .tabela-colaboradores-container tbody tr.linha-completa > td:first-child { box-shadow: inset 5px 0 0 #2e9e5b; }
+    .tabela-colaboradores-container tbody tr.linha-completa .info-colab > strong::after { content: " ✓"; color: #2e9e5b; font-weight: 800; }
+    .legenda-quadro { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 4px 0 12px; font-size: 13px; }
+    .legenda-quadro .amostra { display: inline-block; width: 18px; height: 12px; border: 1px solid #c5ccd4; vertical-align: middle; margin-right: 6px; }
+    .legenda-quadro .amostra.ok { background: #fff; border-left: 5px solid #2e9e5b; }
+    .legenda-quadro .amostra.cinza { background: #eef1f5; }
+    @container (max-width: 760px) {
+        .tabela-colaboradores-container tbody tr.linha-completa { box-shadow: inset 5px 0 0 #2e9e5b; }
+        .tabela-colaboradores-container tbody tr.linha-completa > td:first-child { box-shadow: none; }
+    }
+    /* ===== Celular: cartões por colaborador (desktop não muda) ===== */
+    @media screen and (max-width: 860px) {
+        .tabela-colaboradores-container.quadro-com-rolagem { max-height: none !important; overflow: visible; }
+        #form-quadro button.button, #estacao-lote { width: 100%; margin: 4px 0; }
+    }
+    @container (max-width: 760px) {
+        .tabela-colaboradores-container { border: 0; }
+        .tabela-colaboradores-container thead tr { display: block; }
+        .tabela-colaboradores-container thead th:not(.col-check) { display: none; }
+        .tabela-colaboradores-container thead th.col-check {
+            display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+            background: var(--darkened-bg, #eef1f5); border: 1px solid var(--hairline-color); border-radius: 10px;
+            position: sticky; top: 0; z-index: 30; text-align: left; width: auto !important;
+        }
+        .tabela-colaboradores-container thead th.col-check::after { content: "Selecionar visíveis"; font-weight: 700; font-size: 14px; }
+        .tabela-colaboradores-container tbody tr.linha-colaborador {
+            border: 1px solid var(--hairline-color, #d5dbe3); border-radius: 12px;
+            margin: 10px 0; padding: 10px 12px; gap: 6px 10px; align-items: center;
+        }
+        .tabela-colaboradores-container tbody td { padding: 4px 0; }
+        .tabela-colaboradores-container tbody td.col-separador { border: 0; }
+        .tabela-colaboradores-container .quadro-editavel td.col-situacao,
+        .tabela-colaboradores-container .quadro-editavel td.col-estacao,
+        .tabela-colaboradores-container .quadro-editavel td.col-motivo { width: auto; }
+        .tabela-colaboradores-container .col-nome .info-colab > strong {
+            white-space: normal; overflow: visible; text-overflow: clip; font-size: 15px; line-height: 1.25;
+        }
+        .tabela-colaboradores-container .quadro-campo {
+            font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+            color: var(--body-quiet-color, #5b6b7b); margin-bottom: 6px;
+        }
+        /* Só mostra o que faz sentido: estação para PR e AU, motivo para AU */
+        .tabela-colaboradores-container tr.linha-colaborador:not([data-sit="PR"]):not([data-sit="AU"]) td.col-estacao,
+        .tabela-colaboradores-container tr.linha-colaborador:not([data-sit="AU"]) td.col-motivo { display: none; }
+
+        .situacao-opcoes, .estacao-opcoes, .motivo-opcoes { display: grid; gap: 8px; margin: 0; justify-content: stretch; }
+        .situacao-opcoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .estacao-opcoes, .motivo-opcoes { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+        .situacao-opcoes label, .estacao-opcoes label, .motivo-opcoes label {
+            position: relative; justify-content: center; min-height: 42px; padding: 8px 4px;
+            border: 1px solid var(--hairline-color, #c5ccd4); border-radius: 10px;
+            font-size: 14px; font-weight: 600; background: #fff; color: #1d3447;
+        }
+        @supports selector(:has(*)) {
+            .situacao-opcoes input, .estacao-opcoes input, .motivo-opcoes input {
+                position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0;
+            }
+            .situacao-opcoes label:has(input:checked),
+            .estacao-opcoes label:has(input:checked),
+            .motivo-opcoes label:has(input:checked) {
+                background: #165b70; border-color: #165b70; color: #fff;
+            }
+        }
+    }
+.guia-mobile { display:none; }
+ @media screen and (max-width:860px) { @container (max-width:760px) {
+ .guia-mobile {display:block;padding:0 12px;margin-bottom:8px;border:1px solid var(--hairline-color,#ccd5dc);border-radius:10px}
+ .guia-mobile summary {cursor:pointer;padding:13px 0;font-weight:700}
+ .guia-mobile .fechar,.guia-mobile[open] .ver {display:none}.guia-mobile[open] .fechar {display:inline}
+ .guia-mobile dl {display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 14px}.guia-mobile dt {font-weight:700}.guia-mobile dd {margin:0}
+ }}
+#abrir-resumo { display:none }
+@media screen and (max-width:760px) {
+ #abrir-resumo:not([hidden]) {display:block;min-height:44px;padding:8px 12px;font:inherit;cursor:pointer}
+ #abrir-resumo:not([hidden])[aria-expanded="false"] ~ :is(#resumo-turno,#reposicoes-turno) {display:none}
+ #resumo-turno,#reposicoes-turno {max-width:100%;overflow-x:auto}
+ details.guia-mobile {display:block}
+}
+
+#form-quadro .quadro-editavel .errorlist {
+    list-style: none; padding: 0; margin: 2px 0 0;
+    font-size: 11px; line-height: 1.2; color: #9c2b21;
+    font-weight: 600;
+}
+#form-quadro .quadro-editavel .errorlist li { list-style: none; margin: 0; padding: 0; }
+#form-quadro .quadro-editavel .errorlist li::marker { content: ""; }
+#form-quadro .linha-colaborador[hidden] { display: none !important; }
+#form-quadro .quadro-filtro {
+    display: block; margin: 3px auto 0; width: 100%; max-width: 12rem; min-height: 28px;
+    padding: 2px 4px; font-size: 11px; box-sizing: border-box;
+}
+.quadro-filtro-mobile-label { display: none; }
+@container (max-width: 760px) {
+    .tabela-colaboradores-container .quadro-editavel thead th.quadro-filtro-col {
+        display: block; text-align: left !important; padding: 6px 10px;
+    }
+    .quadro-filtro-col .tooltip-container,
+    .quadro-filtro-col .quadro-titulo-filtro { display: none; }
+    .quadro-filtro-col .quadro-filtro-mobile-label { display: block; }
+    #form-quadro .quadro-filtro {
+        width: 100%; max-width: none; min-height: 44px;
+        margin-left: 0; padding-inline: 8px; font-size: 16px;
+    }
+}
+</style>
+{% endblock %}
+
+
+    
+
+
+{% block content %}
+<p class="portal-eyebrow">Operação diária</p>
+<h1>Lançamento diário</h1>
+<p class="portal-lead">{{ quadro.turno }} · {{ quadro.data|date:"d/m/Y" }}{% if not quadro.cancelado %} · {% if quadro.finalizado %}Turno encerrado{% else %}Turno em aberto{% endif %}{% endif %}</p>
+{% if not quadro.cancelado %}
+<div style="margin: 20px 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+    <a class="button" href="{% url 'operacao:informativo_quadro' quadro.pk %}" style="display: inline-block; padding: 12px 20px;">Abrir relatório do turno</a>
+</div>
+{% include "operacao/enviar_informativo.html" %}
+{% endif %}
+
+<p style="font-size: 20px;">
+    <strong>Data:</strong>
+    {{ quadro.data|date:"d/m/Y" }}
+
+      |  
+
+    <strong>Turno:</strong>
+    {{ quadro.turno }}
+
+      |  
+
+    <strong>Status:</strong>
+    {% if quadro.finalizado %}
+        Finalizado
+    {% else %}
+        Em aberto
+    {% endif %}
+</p>
+
+<p style="font-size: 16px;">
+    <strong>Colaboradores:</strong>
+    {{ formset.total_form_count }}
+</p>
+
+{% if pode_editar %}
+    <p>
+        <br>
+        Confirme o quadro operacional.
+        Para ausentes, informe o motivo.
+        Ao terminar, clique em <strong>Salvar alterações</strong>.
+    </p>
+{% else %}
+    <p>Este quadro está disponível somente para consulta.</p>
+    {% if quadro.finalizado %}
+    <p><strong>Finalizado em:</strong> {{ quadro.finalizado_em|date:"d/m/Y H:i" }}
+       | <strong>Por:</strong> {{ quadro.finalizado_por|default:"Usuário indisponível" }}</p>
+    {% endif %}
+{% endif %}
+
+<button type="button" id="abrir-resumo" aria-expanded="false" aria-controls="resumo-turno reposicoes-turno" hidden>Ver resumo do turno e reposições</button>
+<script>(() => {
+ const b=document.getElementById('abrir-resumo'); b.hidden=false;
+ b.addEventListener('click',()=>{const abrir=b.getAttribute('aria-expanded')==='false';
+ b.setAttribute('aria-expanded',String(abrir)); b.textContent=(abrir?'Ocultar':'Ver')+' resumo do turno e reposições';});
+})();</script>
+<section id="resumo-turno" class="module" aria-labelledby="titulo-resumo" style="margin: 24px 0;">
+    <h2 id="titulo-resumo" style="font-size: 24px; font-weight: bold;">
+        Resumo
+    </h2>
+    <div style="height: 20px;" aria-hidden="true"></div>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0;">
+        <div style="border: 1px solid var(--hairline-color); padding: 16px;">
+            <strong>Total de colaboradores</strong><br>
+            <span style="font-size: 24px;">{{ resumo.total }}</span>
+        </div>
+        {% for indicador in resumo.indicadores %}
+        {% if indicador.rotulo != "Não informado" or not quadro.finalizado %}
+        <div style="border: 1px solid var(--hairline-color); padding: 16px;">
+            <strong>{{ indicador.rotulo }}</strong><br>
+            <span style="font-size: 24px;">{{ indicador.quantidade }}</span>
+            <span>({{ indicador.percentual|floatformat:1 }}%)</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+        <div style="border:1px solid var(--hairline-color);padding:16px;">
+            <strong>Reposições</strong><br>
+            <span style="font-size:24px;">{% if reposicoes != None and reposicoes.linhas %}{{ reposicoes.total }}{% else %}—{% endif %}</span>
+        </div>
+    </div>
+    {% for indicador in resumo.indicadores %}
+    {% if indicador.rotulo == "Não informado" %}
+        {% if indicador.quantidade %}
+            <p role="status">
+                <strong>
+                    Falta informar a situação de {{ indicador.quantidade }}
+                    colaborador{{ indicador.quantidade|pluralize:"es" }}
+                    antes de finalizar o turno.
+                </strong>
+                Os números acima consideram apenas os dados salvos.
+            </p>
+        {% endif %}
+    {% endif %}
+{% endfor %}
+
+    <h3 style="font-size: 24px; font-weight: bold;">
+    Distribuição operacional
+    </h3>
+    <div style="height: 20px;" aria-hidden="true"></div>
+    
+    <div style="overflow-x: auto;">
+        <table style="width: 100%;">
+            <thead><tr>
+                <th scope="col">Estação</th>
+                <th scope="col">Total</th>
+                <th scope="col">Presentes</th>
+                <th scope="col">Ausentes</th>
+                <th scope="col">Banco de horas</th>
+                <th scope="col">% dos presentes</th>
+            </tr></thead>
+            <tbody>
+                {% for estacao in resumo.estacoes %}
+                <tr>
+                    <th scope="row">{{ estacao.nome }}</th>
+                    <td>{{ estacao.total }}</td>
+                    <td>{{ estacao.presentes }}</td>
+                    <td>{{ estacao.ausentes }}</td>
+                    <td>{{ estacao.banco_horas }}</td>
+                    <td>{{ estacao.percentual_presentes|floatformat:1 }}%</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5">Nenhum colaborador neste quadro.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    </section>
+
+    <h2 style="font-size: 24px; font-weight: bold; margin: 24px 0 16px; padding: 0 10px;">
+        Colaboradores
+    </h2>
+    
+
+
+<section id="reposicoes-turno" style="margin:24px 0;">
+<h3>Reposições por cargo</h3>
+{% if reposicoes != None %}
+<p>{% if quadro.finalizado %}Saldo registrado na finalização.{% else %}<br>{% endif %}</p>
+<table style="width:100%;"><thead><tr><th>Cargo</th><th>Reposições</th></tr></thead><tbody>
+{% for item in reposicoes.linhas %}{% if item.quantidade %}<tr><td>{{ item.cargo }}</td><td>{{ item.quantidade }}</td></tr>{% endif %}{% endfor %}
+</tbody></table>
+{% if not reposicoes.linhas %}<p>Cadastre o quadro previsto deste turno para apurar as reposições.</p>{% elif not reposicoes.total %}<p>Nenhuma reposição em aberto.</p>{% endif %}
+{% else %}<p>Dado histórico de reposições indisponível.</p>{% endif %}
+</section>
+
+<section id="remanejamentos" style="margin: 16px 0;">
+{% if pode_remanejar %}
+<details{% if busca_remanejamento %} open{% endif %}>
+    <summary class="button" style="display:inline-block;cursor:pointer;padding:12px 18px;">Trazer de outro turno</summary>
+    <p>Vale apenas para {{ quadro.data|date:"d/m/Y" }}. Os dois quadros precisam estar em aberto. Salve alterações pendentes antes de buscar.</p>
+    <form method="get" action="{% url 'operacao:detalhe_quadro' quadro.pk %}#remanejamentos">
+        <label for="busca-remanejamento">Nome ou matrícula:</label>
+        <input id="busca-remanejamento" name="buscar_remanejamento" value="{{ busca_remanejamento }}" maxlength="150" required>
+        <button type="submit" class="button">Buscar</button>
+    </form>
+    {% if busca_remanejamento %}
+        {% if candidatos_remanejamento %}
+        {% if mais_candidatos %}<p>Aprimore a busca se a pessoa não aparecer entre os 30 primeiros resultados.</p>{% endif %}
+        <form method="post" action="{% url 'operacao:detalhe_quadro' quadro.pk %}" class="remanejamento-confirmar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;">
+            {% csrf_token %}
+            <input type="hidden" name="acao" value="remanejar">
+            <label for="lancamento-origem">Colaborador:</label>
+            <select id="lancamento-origem" name="lancamento_origem" required style="max-width:100%;">
+                <option value="">Escolha o colaborador</option>
+                {% for candidato in candidatos_remanejamento %}
+                <option value="{{ candidato.pk }}">{{ candidato.colaborador.nome }} · {{ candidato.colaborador.matricula }} · {{ candidato.quadro.turno }}</option>
+                {% endfor %}
+            </select>
+            <label for="estacao-remanejamento">Estação do dia:</label>
+            <select id="estacao-remanejamento" name="estacao" required style="max-width:100%;">
+                <option value="">Escolha a estação</option>
+                {% for estacao in estacoes_remanejamento %}<option value="{{ estacao.pk }}">{{ estacao.nome }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="button">Confirmar remanejamento</button>
+        </form>
+        {% if not estacoes_remanejamento %}<p>Nenhuma estação ativa disponível para a troca.</p>{% endif %}
+        {% else %}<p>Nenhum colaborador disponível. Confira a busca e se o quadro de origem foi aberto ou reaberto na mesma data.</p>{% endif %}
+    {% endif %}
+</details>
+{% endif %}
+{% if movimentacoes %}
+<h2>Remanejamentos do dia</h2>
+<ul>
+    {% for movimento in movimentacoes %}
+    <li><strong>{{ movimento.nome_registrado }}</strong> — {% if movimento.origem_id == quadro.pk %}Remanejado para {{ movimento.destino.turno }}{% else %}Veio de {{ movimento.origem.turno }}{% endif %}
+        {% if pode_remanejar and movimento.destino_id == quadro.pk and not movimento.origem.finalizado and not movimento.origem.cancelado %}
+        <form method="post" action="{% url 'operacao:detalhe_quadro' quadro.pk %}" class="remanejamento-confirmar" style="display:inline-block;margin:4px;">
+            {% csrf_token %}
+            <input type="hidden" name="acao" value="desfazer_remanejamento">
+            <input type="hidden" name="movimento" value="{{ movimento.pk }}">
+            <button type="submit" class="button">Desfazer troca</button>
+        </form>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+</section>
+{% if pode_remanejar %}
+<script>
+document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
+    form.addEventListener('submit', event => {
+        const desfazer = form.elements.namedItem('acao').value === 'desfazer_remanejamento';
+        const mensagem = desfazer
+            ? 'Desfazer a troca? O lançamento do destino será removido e o lançamento anterior voltará à origem.'
+            : 'Confirmar a troca de turno nesta data? A pessoa sairá da escala de origem e entrará como presente neste quadro.';
+        if (!window.confirm(mensagem)) event.preventDefault();
+    });
+});
+</script>
+{% endif %}
+
+<form method="post" id="form-quadro">
+    {% csrf_token %}
+
+    {{ formset.management_form }}
+    {{ formset.management_form.errors }}
+    {{ formset.non_form_errors }}
+
+    {% if pode_editar %}
+    <fieldset class="module aligned" style="padding: 0; margin: 20px 0; border: 0;">
+
+        <h2 style="
+        font-size: 24px;
+        font-weight: bold;
+        margin: 24px 0 16px;
+        padding: 8px;
+        background: var(--header-bg);
+        color: var(--header-link-color);
+    ">
+        Selecione os colaboradores e sua estação de trabalho
+    </h2>
+    
+    
+                
+        <p>
+            <strong id="contador-selecao" aria-live="polite">
+                0 selecionados
+            </strong>
+        </p>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center;">
+            <button type="button" class="button" id="marcar-presentes">
+                Marcar selecionados como presentes
+            </button>
+
+            <label for="estacao-lote">
+                Estação:
+            </label>
+
+            <select id="estacao-lote">
+                <option value="">Selecione uma estação</option>
+            </select>
+
+            <button type="button" class="button" id="aplicar-estacao">
+                Aplicar estação aos selecionados
+            </button>
+        </div>
+
+        <p><label><input type="checkbox" id="quadro-so-selecionados"> Mostrar só os selecionados</label></p>
+        <p id="aviso-lote" role="status" style="margin-top: 16px;"></p>
+
+        <small>
+            <div style="height: 20px;" aria-hidden="true"></div>
+        </small>
+    </fieldset>
+{% endif %}
+
+
+    <div class="tabela-colaboradores-container">
+{% if pode_editar %}<details class="guia-mobile"><summary><span class="ver">Ver legenda das siglas</span><span class="fechar">Fechar legenda das siglas</span></summary><p>Marque a situação primeiro. Para presente, escolha a estação. Para ausente, escolha a estação prevista e o motivo.</p><section><strong>Situação</strong><dl id="guia-situacao"></dl></section><section><strong>Estação do dia</strong><dl id="guia-estacao"></dl></section><section><strong>Motivo da ausência</strong><dl id="guia-motivo"></dl></section></details>{% endif %}
+        <table{% if pode_editar %} class="quadro-editavel"{% endif %}>
+            {% if pode_editar %}
+                <caption id="quadro-estado-filtro" aria-live="polite"></caption>
+            {% endif %}
+            <thead>
+                <tr>
+                    {% if pode_editar %}
+                        <th scope="col" class="col-check">
+                            <input
+                                type="checkbox"
+                                id="selecionar-todos"
+                                aria-label="Selecionar visíveis os colaboradores visíveis"
+                            >
+                        </th>
+                    {% endif %}
+            
+                    <th scope="col" class="col-texto">Colaborador</th>
+                    {% if not pode_editar %}<th scope="col" class="col-texto">Cargo</th>{% endif %}
+                    <th scope="col" class="col-centro col-separador col-situacao{% if pode_editar %} quadro-filtro-col{% endif %}">
+                        <span class="quadro-titulo-filtro">Situação</span>
+                        <span class="tooltip-container" tabindex="0" role="button" aria-label="Ver legenda de Situação">
+                            <span class="info-icon">ⓘ</span>
+                            <span class="tooltip-box" id="tooltip-situacao">
+                                <strong>Legenda - Situação</strong>
+                                <span id="leg-conteudo-situacao">Carregando...</span>
+                            </span>
+                        </span>
+                        {% if pode_editar %}
+                        <label class="quadro-filtro-mobile-label" for="quadro-filtro-situacao">Filtrar por situação</label>
+                        <select id="quadro-filtro-situacao" class="quadro-filtro" aria-label="Filtrar por situação">
+                            <option value="">Todos</option>
+                            <option value="PRESENTE">Presentes</option>
+                            <option value="AUSENTE">Ausentes</option>
+                            <option value="BANCO_HORAS">Banco de horas</option>
+                            <option value="PENDENTE">Não informados</option>
+                        </select>
+                        {% endif %}
+                    </th>
+                    <th scope="col" class="col-centro col-separador col-estacao{% if pode_editar %} quadro-filtro-col{% endif %}">
+                        <span class="quadro-titulo-filtro">Estação do dia</span>
+                        <span class="tooltip-container" tabindex="0" role="button" aria-label="Ver legenda de Estação">
+                            <span class="info-icon">ⓘ</span>
+                            <span class="tooltip-box" id="tooltip-estacao">
+                                <strong>Legenda - Estação do dia</strong>
+                                <span id="leg-conteudo-estacao">Carregando...</span>
+                            </span>
+                        </span>
+                        {% if pode_editar %}
+                        <label class="quadro-filtro-mobile-label" for="quadro-filtro-estacao">Estação do dia</label>
+                        <select id="quadro-filtro-estacao" class="quadro-filtro" aria-label="Filtrar por estação do dia">
+                            <option value="">Todos</option>
+                        </select>
+                        {% endif %}
+                    </th>
+                    <th scope="col" class="col-centro col-separador col-motivo{% if pode_editar %} quadro-filtro-col{% endif %}">
+                        <span class="quadro-titulo-filtro">Motivo da ausência</span>
+                        <span class="tooltip-container" tabindex="0" role="button" aria-label="Ver legenda de Motivo">
+                            <span class="info-icon">ⓘ</span>
+                            <span class="tooltip-box" id="tooltip-motivo">
+                                <strong>Legenda - Motivo da ausência</strong>
+                                <span id="leg-conteudo-motivo">Carregando...</span>
+                            </span>
+                        </span>
+                        {% if pode_editar %}
+                        <label class="quadro-filtro-mobile-label" for="quadro-filtro-motivo">Motivo da ausência</label>
+                        <select id="quadro-filtro-motivo" class="quadro-filtro" aria-label="Filtrar por motivo da ausência">
+                            <option value="">Todos</option>
+                        </select>
+                        {% endif %}
+                    </th>
+                </tr>
+            </thead>
+            
+
+            <tbody>
+                {% for linha in formset %}
+                <tr class="linha-colaborador">
+                    {% if pode_editar %}
+                        <td class="col-check">
+                            <input
+                                type="checkbox"
+                                class="selecionar-colaborador"
+                                aria-label="Selecionar {{ linha.instance.nome_registrado }}"
+                            >
+                        </td>
+                    {% endif %}
+            
+                    <td class="col-nome">
+                        {{ linha.id }}
+            
+                            {{ linha.id.errors }}
+                            {{ linha.non_field_errors }}
+
+                            <span class="tooltip-container info-colab" tabindex="0" aria-label="Matrícula e cargo de {{ linha.instance.nome_registrado }}">
+                                <strong title="{{ linha.instance.nome_registrado }}">{{ linha.instance.nome_registrado }}</strong>
+                                <span class="info-icon">ⓘ</span>
+                                <span class="tooltip-box tooltip-lado">
+                                    <span class="tooltip-item"><b>Nome:</b> {{ linha.instance.nome_registrado }}</span>
+                                    <span class="tooltip-item"><b>Matrícula:</b> {{ linha.instance.matricula_registrada }}</span>
+                                    <span class="tooltip-item"><b>Cargo:</b> {{ linha.instance.cargo_registrado|default:"—" }}</span>
+                                </span>
+                            </span>
+                        </td>
+                        {% if not pode_editar %}
+                        <td><span class="quadro-campo">Cargo</span>{{ linha.instance.cargo_registrado|default:"—" }}</td>
+                        {% endif %}
+
+                        <td class="col-centro col-separador col-situacao"><span class="quadro-campo">Situação</span>
+                            {% if pode_editar %}
+                            <div class="situacao-opcoes">
+                                {% for radio in linha.situacao %}
+                                    <label{% if radio.data.value == "PENDENTE" %} hidden{% endif %}>
+                                        {{ radio.tag }}
+                                        {% if radio.data.value == "PENDENTE" %}Não informado{% else %}{{ radio.choice_label }}{% endif %}
+                                    </label>
+                                {% endfor %}
+                            </div>
+                                {{ linha.situacao.errors }}
+                            {% else %}
+                                {% if linha.instance.situacao == "PENDENTE" %}Não informado{% else %}{{ linha.instance.get_situacao_display }}{% endif %}
+                            {% endif %}
+                        </td>
+
+                        <td class="col-centro col-separador col-estacao"><span class="quadro-campo">Estação do dia</span>
+                            {% if pode_editar %}
+                                <div class="estacao-opcoes">
+                                    {% for radio in linha.estacao %}
+                                        <label{% if not radio.data.value %} hidden{% endif %}>{{ radio.tag }} {{ radio.choice_label }}</label>
+                                    {% endfor %}
+                                </div>
+                                {{ linha.estacao.errors }}
+                            {% else %}
+                                {{ linha.instance.estacao_registrada|default:"—" }}
+                            {% endif %}
+                        </td>
+
+                        <td class="col-centro col-separador col-motivo"><span class="quadro-campo">Motivo da ausência</span>
+                            {% if pode_editar %}
+                                <div class="motivo-opcoes">
+                                    {% for radio in linha.motivo_ausencia %}
+                                        <label{% if not radio.data.value %} hidden{% endif %}>{{ radio.tag }} {{ radio.choice_label }}</label>
+                                    {% endfor %}
+                                </div>
+                                {{ linha.motivo_ausencia.errors }}
+                            {% else %}
+                                {{ linha.instance.motivo_ausencia|default:"—" }}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5">
+                            Nenhum colaborador neste quadro.
+                            Confira o turno, a situação ativa
+                            e a data de admissão nos cadastros.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pode_editar %}
+        <div style="margin-top: 24px;">
+            <button type="submit" class="button">
+                Salvar alterações
+            </button>
+
+            {% if pode_finalizar %}
+            <button type="submit" class="button" name="acao" value="finalizar"
+                    id="finalizar-quadro">
+                Salvar e finalizar turno
+            </button>
+            {% endif %}
+
+            <p>
+                <br>
+            </p>
+        </div>
+    {% endif %}
+</form>
+
+<script>
+(() => {
+    const linhas = Array.from(document.querySelectorAll('.linha-colaborador'));
+    if (!linhas.length) return;
+    const contador = document.getElementById('contador-completos');
+    const marcado = (linha, classe) => {
+        const radio = linha.querySelector('.' + classe + ' input[type="radio"]:checked');
+        const rotulo = ({PRESENTE:'PR', AUSENTE:'AU', BANCO_HORAS:'BH'})[radio?.value] || '';
+        return { radio, rotulo, valor: radio ? radio.value : '' };
+    };
+    const completa = (linha) => {
+        const sit = marcado(linha, 'situacao-opcoes');
+        if (!sit.radio || !sit.valor || sit.valor === 'PENDENTE') return false;
+        if (sit.rotulo === 'PR') return !!marcado(linha, 'estacao-opcoes').valor;
+        if (sit.rotulo === 'AU') return !!marcado(linha, 'estacao-opcoes').valor && !!marcado(linha, 'motivo-opcoes').valor;
+        return true;
+    };
+    const filtros = Object.fromEntries(['situacao', 'estacao', 'motivo'].map(campo =>
+        [campo, document.getElementById('quadro-filtro-' + campo)]));
+    const rotulosSituacao = new Map(Array.from(filtros.situacao?.options || [],
+        opcao => [opcao.value, opcao.text]));
+    const soSelecionados = document.getElementById('quadro-so-selecionados');
+    const selecionada = linha => Boolean(linha.querySelector('.selecionar-colaborador')?.checked);
+    const rotulosCampos = { estacao: new Map(), motivo: new Map() };
+    if (filtros.situacao) {
+        for (const campo of Object.keys(rotulosCampos)) {
+            for (const radio of document.querySelectorAll(`.linha-colaborador .${campo}-opcoes input[type="radio"]`)) {
+                if (radio.value && !rotulosCampos[campo].has(radio.value)) {
+                    rotulosCampos[campo].set(radio.value, radio.closest('label').textContent.trim());
+                }
+            }
+        }
+    }
+    const atualizarOpcoes = () => {
+        if (!filtros.situacao) return;
+        const usadas = { situacao: new Map(), estacao: new Map(), motivo: new Map() };
+        for (const linha of linhas) {
+            if (soSelecionados?.checked && !selecionada(linha)) continue;
+            const situacao = marcado(linha, 'situacao-opcoes').valor || 'PENDENTE';
+            if (rotulosSituacao.has(situacao)) {
+                usadas.situacao.set(situacao, rotulosSituacao.get(situacao));
+            }
+            for (const campo of ['estacao', 'motivo']) {
+                if (campo === 'motivo' && situacao !== 'AUSENTE') continue;
+                const { valor } = marcado(linha, campo + '-opcoes');
+                if (valor && !usadas[campo].has(valor)) {
+                    usadas[campo].set(valor, rotulosCampos[campo].get(valor) || valor);
+                }
+            }
+        }
+        for (const [campo, filtro] of Object.entries(filtros)) {
+            if (!filtro) continue;
+            const atual = filtro.value;
+            const opcoes = usadas[campo];
+            const lista = campo === 'situacao'
+                ? [...rotulosSituacao].filter(([valor]) => opcoes.has(valor))
+                : [...opcoes].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+            const valores = Array.from(filtro.options).slice(1).map(opcao => opcao.value);
+            if (valores.length !== lista.length || lista.some(([valor], i) => valores[i] !== valor)) {
+                filtro.options.length = 1;
+                for (const [valor, nome] of lista) filtro.add(new Option(nome, valor));
+            }
+            filtro.value = opcoes.has(atual) ? atual : '';
+        }
+    };
+    const estado = document.getElementById('quadro-estado-filtro');
+    const aplicarFiltros = () => {
+        if (!filtros.situacao) return;
+        let visiveis = 0;
+        const [situacaoFiltro, estacaoFiltro, motivoFiltro] = ['situacao', 'estacao', 'motivo']
+            .map(campo => filtros[campo]?.value || '');
+        const ativo = situacaoFiltro || estacaoFiltro || motivoFiltro || soSelecionados?.checked;
+        linhas.forEach(linha => {
+            const situacao = marcado(linha, 'situacao-opcoes').valor || 'PENDENTE';
+            linha.hidden = Boolean(
+                (soSelecionados?.checked && !selecionada(linha)) ||
+                (situacaoFiltro && situacao !== situacaoFiltro) ||
+                (estacaoFiltro && marcado(linha, 'estacao-opcoes').valor !== estacaoFiltro) ||
+                (motivoFiltro && (situacao !== 'AUSENTE' || marcado(linha, 'motivo-opcoes').valor !== motivoFiltro))
+            );
+            if (!linha.hidden) visiveis++;
+        });
+        if (estado) estado.textContent = ativo
+            ? (visiveis ? `${visiveis} de ${linhas.length} colaboradores visíveis.` : 'Nenhum colaborador neste filtro.') : '';
+        document.getElementById('form-quadro').dispatchEvent(new Event('quadro:filtrado'));
+    };
+    for (const filtro of Object.values(filtros)) {
+        filtro?.addEventListener('change', () => {
+            filtro.closest('.tabela-colaboradores-container').scrollTop = 0;
+            aplicarFiltros();
+        });
+    }
+    const aplicarSelecao = () => {
+        atualizarOpcoes();
+        aplicarFiltros();
+    };
+    soSelecionados?.addEventListener('change', () => {
+        filtros.situacao.closest('.tabela-colaboradores-container').scrollTop = 0;
+        aplicarSelecao();
+    });
+    document.getElementById('form-quadro').addEventListener('quadro:selecao-alterada', aplicarSelecao);
+    const atualizar = () => {
+        let total = 0;
+        linhas.forEach(l => { l.dataset.sit = marcado(l, 'situacao-opcoes').rotulo; const ok = completa(l); l.classList.toggle('linha-completa', ok); if (ok) total++; });
+        if (contador) contador.textContent = total + ' de ' + linhas.length + ' completos';
+        aplicarSelecao();
+    };
+    document.getElementById('form-quadro').addEventListener('change', e => {
+        if (!e.target.matches('.linha-colaborador input[type="radio"]')) return;
+        if (e.target.matches('.situacao-opcoes input') && e.target.value === 'PRESENTE') {
+            const linha = e.target.closest('.linha-colaborador');
+            const vazio = linha.querySelector('.motivo-opcoes input[type="radio"][value=""]');
+            const motivoAtual = marcado(linha, 'motivo-opcoes').radio;
+            if (vazio) vazio.checked = true;
+            else if (motivoAtual) motivoAtual.checked = false;
+        }
+        atualizar();
+    });
+    document.addEventListener('click', e => { if (e.target.closest('#marcar-presentes, #aplicar-estacao')) setTimeout(atualizar, 0); });
+    atualizar();
+})();
+</script>
+
+
+<script>
+(() => {
+    const quadro = document.querySelector('.tabela-colaboradores-container');
+    const tabela = quadro?.querySelector('table');
+    if (!tabela) return;
+
+    const limite = 10;
+    const linhas = Array.from(tabela.querySelectorAll('tbody > .linha-colaborador'));
+    if (linhas.length <= limite) return;
+
+    quadro.classList.add('quadro-com-rolagem');
+    quadro.tabIndex = 0;
+    quadro.setAttribute('role', 'region');
+    quadro.setAttribute('aria-label', 'Lista de colaboradores com rolagem vertical');
+
+    let frame = 0;
+    const ajustarAltura = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+            const inicio = quadro.getBoundingClientRect().top;
+            const visiveis = linhas.filter(linha => !linha.hidden);
+            if (visiveis.length <= limite) {
+                quadro.style.removeProperty('--quadro-altura-visivel');
+                return;
+            }
+            const fim = visiveis[limite - 1].getBoundingClientRect().bottom;
+            const estilo = getComputedStyle(quadro);
+            const bordaInferior = parseFloat(estilo.borderBottomWidth) || 0;
+            const bordaSuperior = parseFloat(estilo.borderTopWidth) || 0;
+            const bordas = estilo.boxSizing === 'border-box' ? bordaInferior : -bordaSuperior;
+            const altura = Math.ceil(fim - inicio + quadro.scrollTop + bordas);
+            if (altura > 0) quadro.style.setProperty('--quadro-altura-visivel', `${altura}px`);
+        });
+    };
+
+    if ('ResizeObserver' in window) {
+        const observador = new ResizeObserver(ajustarAltura);
+        observador.observe(tabela);
+        if (tabela.tHead) observador.observe(tabela.tHead);
+    }
+    window.addEventListener('resize', ajustarAltura);
+    document.getElementById('form-quadro').addEventListener('quadro:filtrado', ajustarAltura);
+    ajustarAltura();
+})();
+</script>
+
+
+<p style="margin-top: 24px;">
+    <a href="{% url 'operacao:selecionar_quadro' %}">
+        Selecionar outra data ou turno
+    </a>
+</p>
+{% if pode_editar %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.getElementById("form-quadro").addEventListener("submit", function (event) {
+        if (event.submitter && event.submitter.value === "finalizar") {
+            if (!window.confirm(
+                "Salvar e finalizar este quadro? Após a finalização, esta tela ficará somente para consulta."
+            )) {
+                event.preventDefault();
+            }
+        }
+    });
+
+    const linhas = Array.from(
+        document.querySelectorAll(".linha-colaborador")
+    );
+
+    const selecionarTodos = document.getElementById(
+        "selecionar-todos"
+    );
+
+    const contador = document.getElementById(
+        "contador-selecao"
+    );
+
+    const aviso = document.getElementById(
+        "aviso-lote"
+    );
+
+    const estacaoLote = document.getElementById(
+        "estacao-lote"
+    );
+
+    const botaoPresentes = document.getElementById(
+        "marcar-presentes"
+    );
+
+    const botaoEstacao = document.getElementById(
+        "aplicar-estacao"
+    );
+
+    function linhasSelecionadas() {
+        return linhas.filter(function (linha) {
+            return !linha.hidden && linha.querySelector(
+                ".selecionar-colaborador"
+            ).checked;
+        });
+    }
+
+    function atualizarSelecao() {
+        const quantidade = linhasSelecionadas().length;
+        const totalVisiveis = linhas.filter(linha => !linha.hidden).length;
+        selecionarTodos.disabled = totalVisiveis === 0;
+
+        contador.textContent = quantidade + " selecionados";
+
+        selecionarTodos.checked = (
+            totalVisiveis > 0 &&
+            quantidade === totalVisiveis
+        );
+
+        selecionarTodos.indeterminate = (
+            quantidade > 0 &&
+            quantidade < totalVisiveis
+        );
+
+        botaoPresentes.disabled = quantidade === 0;
+        botaoEstacao.disabled = quantidade === 0;
+    }
+
+    // Reúne as estações disponíveis nos campos da tabela.
+    // Uma estação só será aplicada a uma linha se estiver
+    // disponível no campo daquela pessoa.
+    const opcoes = new Map();
+
+    linhas.forEach(function (linha) {
+        linha.querySelectorAll(
+            'input[type="radio"][name$="-estacao"]'
+        ).forEach(function (radio) {
+            if (!radio.value) return;
+            const rotulo = radio.closest("label");
+            opcoes.set(
+                radio.value,
+                rotulo ? rotulo.textContent.trim() : radio.value
+            );
+        });
+    });
+
+    Array.from(opcoes.entries())
+        .sort(function (a, b) {
+            return a[1].localeCompare(b[1], "pt-BR");
+        })
+        .forEach(function (item) {
+            estacaoLote.add(new Option(item[1], item[0]));
+        });
+
+    document.getElementById("form-quadro").addEventListener("quadro:filtrado", atualizarSelecao);
+    selecionarTodos.addEventListener("change", function () {
+        linhas.filter(linha => !linha.hidden).forEach(function (linha) {
+            linha.querySelector(
+                ".selecionar-colaborador"
+            ).checked = selecionarTodos.checked;
+        });
+
+        document.getElementById("form-quadro").dispatchEvent(new Event("quadro:selecao-alterada"));
+    });
+
+    linhas.forEach(function (linha) {
+        linha.querySelector(".selecionar-colaborador").addEventListener("change", () => {
+            document.getElementById("form-quadro").dispatchEvent(new Event("quadro:selecao-alterada"));
+        });
+    });
+
+    botaoPresentes.addEventListener("click", function () {
+        const selecionadas = linhasSelecionadas();
+
+        if (!selecionadas.length) return;
+
+        const temAusente = selecionadas.some(function (linha) {
+            const marcado = linha.querySelector(
+                'input[name$="-situacao"]:checked'
+            );
+            return marcado && marcado.value === "AUSENTE";
+        });
+
+        if (temAusente) {
+            const confirmou = window.confirm(
+                "Há pessoas marcadas como ausentes nesta seleção. " +
+                "Deseja mudar todas as selecionadas para Presente " +
+                "e limpar os motivos de ausência?"
+            );
+
+            if (!confirmou) return;
+        }
+
+        selecionadas.forEach(function (linha) {
+            const situacao = linha.querySelector(
+                'input[name$="-situacao"][value="PRESENTE"]'
+            );
+
+            const motivo = linha.querySelector(
+                'input[name$="-motivo_ausencia"][value=""]'
+            );
+
+            if (situacao) {
+                situacao.checked = true;
+            }
+
+            if (situacao && motivo) {
+                motivo.checked = true;
+            } else if (situacao) {
+                const motivoAtual = linha.querySelector('.motivo-opcoes input[type="radio"]:checked');
+                if (motivoAtual) motivoAtual.checked = false;
+            }
+        });
+
+        aviso.textContent = (
+            selecionadas.length +
+            " pessoa(s) marcada(s) como presente na tela. " +
+            "Confira as estações e clique em Salvar alterações."
+        );
+    });
+
+    botaoEstacao.addEventListener("click", function () {
+        const selecionadas = linhasSelecionadas();
+        const valor = estacaoLote.value;
+
+        if (!selecionadas.length) return;
+
+        if (!valor) {
+            aviso.textContent = (
+                "Escolha uma estação antes de aplicar."
+            );
+            return;
+        }
+
+        let aplicadas = 0;
+
+        selecionadas.forEach(function (linha) {
+            const radio = linha.querySelector(
+                'input[name$="-estacao"][value="' + valor + '"]'
+            );
+
+            if (radio) {
+                radio.checked = true;
+                radio.dispatchEvent(
+                    new Event("change", { bubbles: true })
+                );
+                aplicadas++;
+            }
+        });
+
+        aviso.textContent = (
+            "Estação preenchida para " + aplicadas +
+            " pessoa(s). A situação não foi alterada. " +
+            "Confira e clique em Salvar alterações."
+        );
+
+        if (aplicadas < selecionadas.length) {
+            aviso.textContent += (
+                " Algumas linhas não foram alteradas porque " +
+                "essa estação não está disponível nelas."
+            );
+        }
+    });
+
+    atualizarSelecao();
+});
+</script>
+{% endif %}
+
+{% if pode_editar %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    function normalizar(texto) {
+        return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    }
+
+    const MAPAS = {
+        situacao: {
+            "PENDENTE": "NI",
+            "PRESENTE": "PR",
+            "AUSENTE": "AU",
+            "BANCO_HORAS": "BH"
+        }
+    };
+
+    function gerarSigla(tipo, valor, nome) {
+        if (!valor) return "—";
+        if (tipo === "situacao" && MAPAS.situacao[valor]) return MAPAS.situacao[valor];
+        const palavras = normalizar(nome).split(/\s+/).filter(p => !["de", "da", "do", "das", "dos", "e"].includes(p));
+        if (palavras.length > 1) {
+            return palavras.map(p => p[0]).join("").toUpperCase();
+        }
+        return (palavras[0] || "OP").slice(0, 3).toUpperCase();
+    }
+
+    ["situacao", "estacao", "motivo"].forEach(function (tipo) {
+        const labels = Array.from(document.querySelectorAll("." + tipo + "-opcoes label:not([hidden])"));
+        const opcoesMapa = new Map();
+        const siglasDb = new Map();
+
+        labels.forEach(function (label) {
+            const input = label.querySelector('input[type="radio"]');
+            if (!input) return;
+            const valor = input.value;
+            const nome = label.textContent.trim();
+            if (!opcoesMapa.has(valor)) {
+                opcoesMapa.set(valor, nome);
+                if (input.dataset.sigla) siglasDb.set(valor, input.dataset.sigla);
+            }
+        });
+
+        const siglas = new Map();
+        const usadas = new Set();
+
+        opcoesMapa.forEach(function (nome, valor) {
+            let sgl = siglasDb.get(valor) || gerarSigla(tipo, valor, nome);
+            let num = 2;
+            let finalSgl = sgl;
+            while (usadas.has(finalSgl)) {
+                finalSgl = sgl + num++;
+            }
+            usadas.add(finalSgl);
+            siglas.set(valor, finalSgl);
+        });
+
+        // Atualizar os labels para exibir apenas a sigla com tooltip nativo
+        labels.forEach(function (label) {
+            const input = label.querySelector('input[type="radio"]');
+            if (!input) return;
+            const nome = label.textContent.trim();
+            const sgl = siglas.get(input.value) || input.value;
+            label.title = nome;
+            input.setAttribute("aria-label", nome);
+            label.replaceChildren(input, document.createTextNode(" " + sgl));
+        });
+
+        const guia = document.getElementById('guia-' + tipo);
+        if (guia) opcoesMapa.forEach((nome, valor) => {
+            if (!valor) return;
+            const dt = document.createElement('dt'), dd = document.createElement('dd');
+            dt.textContent = siglas.get(valor); dd.textContent = nome; guia.append(dt, dd);
+        });
+        // Preencher o tooltip no cabeçalho
+        const containerLegenda = document.getElementById("leg-conteudo-" + tipo);
+        if (containerLegenda) {
+            containerLegenda.innerHTML = "";
+            opcoesMapa.forEach(function (nome, valor) {
+                const sgl = siglas.get(valor) || valor;
+                const div = document.createElement("span");
+                div.className = "tooltip-item";
+                const b = document.createElement("b");
+                b.textContent = sgl;
+                div.appendChild(b);
+                div.appendChild(document.createTextNode(" = " + (valor ? nome : "Nenhum / Nenhuma")));
+                containerLegenda.appendChild(div);
+            });
+        }
+    });
+});
+</script>
+{% endif %}
+
+
+
+
+{% endblock %}
+

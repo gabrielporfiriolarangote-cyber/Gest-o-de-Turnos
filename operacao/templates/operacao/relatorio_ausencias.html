@@ -1,0 +1,229 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Relatório de ausências{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .relatorio-filtros {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .relatorio-filtros label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: bold;
+    }
+
+    .relatorio-filtros input,
+    .relatorio-filtros select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .relatorio-indicadores {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 16px;
+        margin: 24px 0;
+    }
+
+    .relatorio-card {
+        padding: 18px;
+        border: 1px solid var(--hairline-color);
+        border-radius: 6px;
+        background: var(--darkened-bg);
+    }
+
+    .relatorio-card strong {
+        display: block;
+        font-size: 28px;
+        margin-top: 10px;
+    }
+
+    .relatorio-tabela {
+        overflow-x: auto;
+        margin-bottom: 24px;
+    }
+
+    .relatorio-tabela table {
+        width: 100%;
+    }
+
+    .relatorio-acoes {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+@media screen and (max-width:700px){
+.relatorio-filtros{grid-template-columns:1fr}.relatorio-indicadores{grid-template-columns:1fr 1fr;gap:10px}.relatorio-card{padding:12px;font-size:13px}.relatorio-card strong{font-size:22px;margin-top:6px}
+.relatorio-acoes .button,.relatorio-acoes a{width:100%;text-align:center;min-height:44px;box-sizing:border-box}
+.relatorio-filtros input,.relatorio-filtros select{min-height:44px;font-size:16px}
+.relatorio-tabela table{font-size:13px;white-space:nowrap}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+
+<p>
+    Consulta somente quadros finalizados e não cancelados.
+</p>
+
+<form method="get">
+    {{ form.non_field_errors }}
+
+    <div class="relatorio-filtros">
+        {% for campo in form %}
+            <div>
+                {{ campo.label_tag }}
+                {{ campo }}
+                {{ campo.errors }}
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="relatorio-acoes">
+        <button type="submit" class="button">
+            Consultar
+        </button>
+
+        <button
+            type="submit"
+            class="button"
+            name="exportar"
+            value="excel"
+        >
+            Exportar Excel
+        </button>
+
+        <a href="{% url 'admin:operacao_quadrodiario_relatorio_ausencias' %}
+        ">
+            Limpar filtros
+        </a>
+    </div>
+</form>
+
+{% if indicadores %}
+    <div class="relatorio-indicadores">
+        <div class="relatorio-card">
+            Participações registradas
+            <strong>{{ indicadores.participacoes }}</strong>
+        </div>
+
+        <div class="relatorio-card">
+            Ausências filtradas
+            <strong>{{ indicadores.ausencias }}</strong>
+        </div>
+
+        <div class="relatorio-card">
+            Colaboradores com ausência
+            <strong>{{ indicadores.colaboradores }}</strong>
+        </div>
+
+        <div class="relatorio-card">
+            Ausências / participações
+            <strong>{{ indicadores.percentual|floatformat:2 }}%</strong>
+        </div>
+    </div>
+
+    <p>
+        <br>
+    </p>
+
+    <h2>Ausências por motivo</h2>
+
+    <div class="relatorio-tabela">
+        <table>
+            <thead>
+                <tr>
+                    <th>Motivo registrado</th>
+                    <th>Quantidade</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in por_motivo %}
+                    <tr>
+                        <td>
+                            {{ item.motivo_ausencia|default:"Não informado" }}
+                        </td>
+                        <td>{{ item.total }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="2">
+                            Nenhuma ausência encontrada.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Detalhamento das ausências</h2>
+
+    <div class="relatorio-tabela">
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Turno</th>
+                    <th>Matrícula</th>
+                    <th>Nome registrado</th>
+                    <th>Cargo registrado</th>
+                    <th>Estação registrada</th>
+                    <th>Motivo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for registro in pagina %}
+                    <tr>
+                        <td>{{ registro.quadro.data|date:"d/m/Y" }}</td>
+                        <td>{{ registro.quadro.turno }}</td>
+                        <td>{{ registro.matricula_registrada }}</td>
+                        <td>{{ registro.nome_registrado }}</td>
+                        <td>{{ registro.cargo_registrado|default:"—" }}</td>
+                        <td>{{ registro.estacao_registrada|default:"—" }}</td>
+                        <td>{{ registro.motivo_ausencia|default:"—" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7">
+                            Nenhuma ausência encontrada para os filtros.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pagina.has_other_pages %}
+        <p>
+            {% if pagina.has_previous %}
+                <a href="?{{ querystring }}&page={{ pagina.previous_page_number }}">
+                    Anterior
+                </a>
+            {% endif %}
+
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+
+            {% if pagina.has_next %}
+                <a href="?{{ querystring }}&page={{ pagina.next_page_number }}">
+                    Próxima
+                </a>
+            {% endif %}
+        </p>
+    {% endif %}
+{% endif %}
+
+<p>
+    <a href="{% url 'admin:operacao_quadrodiario_changelist' %}">
+        Voltar aos quadros diários
+    </a>
+</p>
+
+{% endblock %}

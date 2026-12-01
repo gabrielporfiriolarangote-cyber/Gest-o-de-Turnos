@@ -1,0 +1,24 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Gestão de Turnos{% endblock %}</title>
+<style>
+:root{--body-fg:#192b41;--darkened-bg:#eef4fa;--hairline-color:#d8e3ed;--header-bg:#15364f;--header-link-color:#fff;--primary:#176175}
+*{box-sizing:border-box}body{margin:0;background:#f1f6fa;color:var(--body-fg);font:15px/1.5 system-ui,sans-serif}
+.portal-bar{padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;align-items:center;gap:20px;background:var(--header-bg);color:white}
+.portal-bar a{color:white;text-decoration:none}.portal-brand{display:flex;align-items:center;gap:10px;font-weight:750}.portal-brand span{display:grid;place-items:center;background:#24758b;color:white;width:34px;height:34px;border-radius:9px;font-size:12px}
+.portal-bar nav{display:flex;flex-wrap:wrap;gap:14px}.portal-bar nav a{padding:5px 0}.portal-bar a:hover{text-decoration:underline}.portal-bar form{margin:0 0 0 auto}
+#content{width:min(95%,1540px);margin:24px auto;padding:clamp(14px,3vw,32px);background:#fff;border:1px solid var(--hairline-color);border-radius:16px;box-shadow:0 5px 24px #15364f0a}
+body:has(.portal-login) #content{width:min(92%,490px);margin:clamp(24px,8vh,95px) auto}.portal-card{max-width:780px}.portal-eyebrow{margin:0;color:#176175;font-size:.77rem;text-transform:uppercase;letter-spacing:.09em;font-weight:800}.portal-lead{color:#4b6075;margin-top:0}.portal-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.portal-scroll{overflow:auto}
+h1,h2,h3{line-height:1.2;color:#15364f}h1{font-size:clamp(24px,4vw,34px);margin:.25em 0 .6em}a{color:#176175}a:hover{color:#113d56}
+button,input,select,textarea{font:inherit}input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea{max-width:100%;padding:8px 10px;border:1px solid #aebfd1;border-radius:7px;background:white;color:inherit}input[type=checkbox],input[type=radio]{accent-color:#176175}textarea{resize:vertical}.portal-card label{font-weight:650}.portal-login label,.portal-fields label:not(:has(input[type=checkbox])){display:block;margin-bottom:4px}.portal-login input:not([type=hidden]),.portal-fields input:not([type=checkbox]):not([type=hidden]),.portal-fields select,.portal-fields textarea{display:block;width:100%}.portal-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:0 18px}.portal-fields>div{margin:0 0 14px}.helptext{display:block;color:#52667a;font-size:.85rem}
+.button,button[type=submit]{display:inline-block;border:1px solid transparent;border-radius:8px;padding:8px 14px;background:#176175;color:white;text-decoration:none;font-weight:650;cursor:pointer}.button:hover,button[type=submit]:hover{background:#114f60;color:white}.portal-bar button{background:transparent;border-color:#b7d2df;color:white}.portal-secondary{background:#e9f2f8;color:#15364f;border:1px solid #cdddea}
+:focus-visible{outline:3px solid #e38d2b;outline-offset:2px}table{border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid var(--hairline-color);text-align:left;vertical-align:top}th{background:var(--darkened-bg)}.module{margin:10px 0}ul.messagelist{padding:0;list-style:none}.messagelist li{padding:10px 14px;margin:0 0 10px;background:#eaf5ff;border-radius:8px}.messagelist li.success{background:#e4f5ec}.messagelist li.error,.errorlist{color:#852617}.messagelist li.error{background:#fcebe7}
+@media print{#header,.messagelist,.nao-imprimir{display:none!important}#content{width:auto;max-width:none;box-shadow:none;border:0}}
+</style>
+{% block extrastyle %}{% endblock %}{% include "operacao/_favicon.html" %}
+</head><body>
+<header id="header" class="portal-bar nao-imprimir"><a href="{% url 'operacao:inicio' %}"><span aria-hidden="true" style="display:inline-block;margin-right:8px;padding:4px 7px;background:#24758b;border-radius:7px">GT</span><strong>Gestão de Turnos</strong></a>
+{% if user.is_authenticated %}<nav class="portal-links" aria-label="Navegação">
+{% if perms.operacao.view_quadrodiario and perms.operacao.view_lancamentodiario %}{% if perms.operacao.change_quadrodiario %}<a href="{% url 'operacao:coordenacao' %}">Operação</a>{% else %}<a href="{% url 'operacao:selecionar_quadro' %}">Lançamento diário</a>{% endif %}{% endif %}
+{% if perms.operacao.view_colaborador %}<a href="{% url 'operacao:colaboradores' %}">Cadastro de colaboradores</a>{% endif %}{% if user.is_staff %}<a href="{% url 'admin:index' %}">Painel administrativo</a>{% endif %}</nav>
+<form method="post" action="{% url 'operacao:sair' %}">{% csrf_token %}<button class="button" type="submit">Sair</button></form>{% endif %}</header>
+<main id="content">{% if messages %}<ul class="messagelist">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}{% block content %}{% endblock %}</main></body></html>

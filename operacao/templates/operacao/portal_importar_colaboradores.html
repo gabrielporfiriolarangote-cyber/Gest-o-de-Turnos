@@ -1,0 +1,36 @@
+{% extends "operacao/portal_base.html" %}
+{% block title %}Importar colaboradores{% endblock %}
+{% block content %}
+<p><a href="{% url 'operacao:colaboradores' %}">← Voltar ao cadastro</a></p>
+<h1>Importar colaboradores</h1>
+<p>Envie o modelo de importação em formato <strong>.xlsx</strong> (até 5 MB), com a aba <strong>{{ aba }}</strong>.</p>
+<p><strong>Atenção:</strong> a planilha deve ser a lista completa. A importação pode inativar colaboradores dos cargos abrangidos que não estejam na lista.</p>
+{% if erro %}<p role="alert"><strong>{{ erro }}</strong></p>{% endif %}
+{% if detalhes %}<pre style="white-space:pre-wrap; overflow-wrap:anywhere">{{ detalhes }}</pre>{% endif %}
+{% if resultado %}
+    <h2>{% if aplicado %}Importação concluída{% else %}Prévia — nada foi gravado{% endif %}</h2>
+    <pre style="white-space:pre-wrap; overflow-wrap:anywhere; max-height:24rem; overflow:auto" tabindex="0">{{ resultado }}</pre>
+{% endif %}
+{% if previa %}
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="etapa" value="aplicar">
+    <input type="hidden" name="previa" value="{{ previa }}">
+    <p><label for="mesmo-arquivo">Selecione novamente o mesmo arquivo: <strong>{{ nome_arquivo }}</strong></label></p>
+    <p><input type="file" id="mesmo-arquivo" name="arquivo" accept=".xlsx" required></p>
+    <p><label><input type="checkbox" name="confirmar" value="sim" required> Revisei a prévia e confirmo as alterações, inclusive as inativações.</label></p>
+    <p><button type="submit" class="button">Confirmar e aplicar</button></p>
+    <p><a href="{% url 'operacao:importar_colaboradores' %}">Começar nova simulação</a></p>
+</form>
+{% elif aplicado %}
+<p><a href="{% url 'operacao:importar_colaboradores' %}">Importar outra planilha</a></p>
+{% else %}
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <input type="hidden" name="etapa" value="simular">
+    <p><label for="arquivo">Planilha de colaboradores</label></p>
+    <p><input type="file" id="arquivo" name="arquivo" accept=".xlsx" required></p>
+    <p><button type="submit" class="button">Simular importação</button></p>
+</form>
+{% endif %}
+{% endblock %}

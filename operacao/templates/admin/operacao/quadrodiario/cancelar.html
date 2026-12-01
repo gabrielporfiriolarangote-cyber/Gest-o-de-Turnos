@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p><strong>Quadro:</strong> {{ quadro }}</p>
+<p>O cancelamento preserva os lançamentos e o histórico de reaberturas, bloqueia alterações e libera a data e o turno para um novo quadro. Os lançamentos antigos não serão copiados.</p>
+<p><strong>Use esta ação para quadros criados incorretamente. Para corrigir lançamentos, use a reabertura.</strong></p>
+{% if quadro.cancelado %}
+<p>Este quadro já está cancelado.</p>
+{% else %}
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button type="submit" class="button">Confirmar cancelamento</button>
+</form>
+{% endif %}
+<p><a href="{% url 'admin:operacao_quadrodiario_change' quadro.pk %}">Voltar sem cancelar</a></p>
+{% endblock %}

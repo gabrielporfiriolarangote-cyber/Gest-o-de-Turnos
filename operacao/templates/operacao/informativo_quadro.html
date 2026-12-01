@@ -1,0 +1,101 @@
+{% extends "admin/base_site.html" %}
+{% block title %}Informativo do turno — {{ quadro }}{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">Gestão de Turnos</a></div>
+{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+.informativo-resumo{--resumo-borda:var(--hairline-color,#d5dbe3);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;margin:14px 0 18px;background:var(--resumo-borda);border:1px solid var(--resumo-borda);border-radius:10px;overflow:hidden}
+.informativo-resumo .informativo-card{min-width:0;padding:8px 12px;background:var(--body-bg,#fff);overflow-wrap:anywhere}
+.informativo-resumo .informativo-card strong{display:block;font-size:12px;line-height:1.3}
+.informativo-resumo .informativo-card p{margin:3px 0 0;font-size:17px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
+@media screen and (max-width:1000px){.informativo-resumo{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.estacoes-informativo{display:flex;flex-direction:column;gap:12px;margin:16px 0 24px}
+.estacao-linha{border:1px solid var(--hairline-color);border-radius:4px;overflow:hidden}
+.estacao-linha-cabecalho{padding:8px 14px;font-size:14px;font-weight:bold;background:var(--darkened-bg, #f4f6f8);border-bottom:1px solid var(--hairline-color);margin:0}
+.estacao-nomes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 18px;list-style:none;margin:0;padding:10px 14px}
+.estacao-nomes > li{list-style-type:none;font-size:13px;line-height:1.35;padding:2px 0}
+.estacao-nomes > li::marker{content:""}
+.estacao-nomes > li::before{content:"• ";opacity:0.6}
+.informativo-tabela{width:100%}.informativo-scroll{overflow-x:auto}
+@media screen and (max-width:700px){
+.nao-imprimir{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.nao-imprimir .button{width:100%;min-height:44px}
+h1{font-size:22px}h2{font-size:17px}
+.informativo-resumo{grid-template-columns:repeat(2,minmax(0,1fr))}.informativo-resumo .informativo-card{padding:8px 10px}
+.estacao-nomes{grid-template-columns:1fr}
+details.estacao-linha>summary{cursor:pointer;list-style:none}details.estacao-linha>summary::-webkit-details-marker{display:none}
+details.estacao-linha>summary::after{content:"▾";float:right}details.estacao-linha[open]>summary::after{content:"▴"}
+.informativo-tabela{display:block}.informativo-tabela thead{display:none}.informativo-tabela tbody,.informativo-tabela tr{display:block}
+.informativo-tabela tr{border:1px solid var(--hairline-color);border-radius:10px;padding:8px 12px;margin:8px 0}
+.informativo-tabela td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0;text-align:right}
+.informativo-tabela td::before{content:attr(data-label);font-weight:700;text-align:left;color:var(--body-quiet-color)}
+.informativo-tabela td[colspan]{display:block;text-align:left}.informativo-tabela td[colspan]::before{content:none}
+}
+@media print{
+@page{size:A4 landscape;margin:12mm}
+#header,#nav-sidebar,.breadcrumbs,#footer,.messagelist,.nao-imprimir,.toggle-nav-sidebar{display:none!important}
+html,body,#container,#main,#content{background:white!important;color:black!important;margin:0!important;padding:0!important;min-width:0!important;width:auto!important}
+*{color:black!important;background:transparent!important;box-shadow:none!important}
+.informativo-resumo{break-inside:avoid;border:1px solid #aaa;gap:0}.informativo-resumo .informativo-card + .informativo-card{border-left:1px solid #aaa}
+.estacao-linha{border:1px solid #aaa;break-inside:avoid;margin-bottom:8px}
+.estacao-linha-cabecalho{background:#f0f0f0!important;border-bottom:1px solid #aaa;padding:6px 10px;font-size:12px;break-after:avoid}
+.estacao-nomes{grid-template-columns:repeat(4,1fr);gap:4px 12px;padding:8px 10px}
+.estacao-nomes li{font-size:11px;line-height:1.3}
+h1,h2,h3{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-group}
+.informativo-scroll{overflow:visible}.informativo-tabela{width:100%}
+}
+</style>{% endblock %}
+{% block content %}
+<div class="nao-imprimir"><a href="{% url 'operacao:detalhe_quadro' quadro.pk %}">Voltar ao quadro</a> · <button type="button" class="button" onclick="window.print()">Imprimir / salvar PDF</button></div>
+<h1>Informativo do turno</h1>
+<p><strong>Data:</strong> {{ quadro.data|date:"d/m/Y" }} | <strong>Turno:</strong> {{ quadro.turno }} | <strong>Status:</strong> {% if quadro.finalizado %}Finalizado{% else %}Prévia — em aberto{% endif %}</p>
+{% if not quadro.finalizado %}<p><strong>PRÉVIA:</strong> quadro em aberto, sujeito a alterações. Somente os dados salvos estão incluídos.</p>{% endif %}
+{% if quadro.finalizado %}<p>Finalizado em {{ quadro.finalizado_em|date:"d/m/Y H:i" }} por {{ quadro.finalizado_por|default:"Usuário indisponível" }}.</p>{% endif %}
+<div class="informativo-resumo">
+<div class="informativo-card"><strong>Total de colaboradores</strong><p>{{ total }}</p></div>
+{% for item in indicadores %}{% if item.rotulo|lower != "pendente" and item.rotulo|lower != "pendentes" %}<div class="informativo-card"><strong>{{ item.rotulo }}</strong><p>{{ item.quantidade }} ({{ item.percentual|floatformat:1 }}%)</p></div>{% endif %}{% endfor %}
+{% if reposicoes != None and reposicoes.total %}<div class="informativo-card"><strong>Reposições</strong><p>{{ reposicoes.total }}</p></div>{% endif %}
+</div>
+<h2>Presentes por estação de trabalho</h2>
+<div class="estacoes-informativo">
+{% for estacao in estacoes %}
+    <details class="estacao-linha" open>
+        <summary class="estacao-linha-cabecalho" style="display:block">{{ estacao.nome }} — {{ estacao.pessoas|length }}</summary>
+        <ul class="estacao-nomes">
+            {% for pessoa in estacao.pessoas %}
+                <li>{{ pessoa.nome_registrado }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+{% empty %}
+    <p>Nenhum colaborador presente.</p>
+{% endfor %}
+</div>
+
+{% if reposicoes != None and reposicoes.total %}
+<h2>Reposições por cargo</h2>
+<p>{% if quadro.finalizado %}<div style="height: 20px;" aria-hidden="true"></div>
+    {% else %}Prévia com o cadastro ativo atual e admissão até a data do quadro; não é uma reconstrução histórica.{% endif %}</p>
+<table class="informativo-tabela"><thead><tr><th>Cargo</th><th>Previsto</th><th>Ativos</th><th>Reposições</th></tr></thead><tbody>
+{% for item in reposicoes.linhas %}{% if item.quantidade %}<tr><td data-label="Cargo">{{ item.cargo }}</td><td data-label="Previsto">{{ item.previsto }}</td><td data-label="Ativos">{{ item.ativos }}</td><td data-label="Reposições">{{ item.quantidade }}</td></tr>{% endif %}{% endfor %}
+</tbody></table>
+<p><strong>Total de reposições: {{ reposicoes.total }}</strong></p>
+{% endif %}
+
+<h2>Ausentes — {{ ausentes|length }}</h2>
+<div class="informativo-scroll"><table class="informativo-tabela"><thead><tr><th>Colaborador</th><th>Cargo</th><th>Motivo</th></tr></thead><tbody>
+{% for pessoa in ausentes %}<tr><td data-label="Colaborador">{{ pessoa.nome_registrado }}</td><td data-label="Cargo">{{ pessoa.cargo_registrado|default:"—" }}</td><td data-label="Motivo">{{ pessoa.motivo_ausencia|default:"Não informado" }}</td></tr>{% empty %}<tr><td colspan="3">Nenhuma ausência registrada.</td></tr>{% endfor %}
+</tbody></table></div>
+<h2>Banco de horas — {{ banco_horas|length }}</h2>
+<ul>{% for pessoa in banco_horas %}<li>{{ pessoa.nome_registrado }} — {{ pessoa.cargo_registrado|default:"—" }}</li>{% empty %}<li>Nenhum registro.</li>{% endfor %}</ul>
+
+{% if movimentacoes %}
+<h2>Remanejamentos do dia</h2>
+<ul>{% for movimento in movimentacoes %}<li>{{ movimento.nome_registrado }} — {% if movimento.origem_id == quadro.pk %}Remanejado para {{ movimento.destino.turno }}{% else %}Veio de {{ movimento.origem.turno }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+
+<p><small>Uso interno: contém dados pessoais e motivos de ausência. Compartilhe apenas com pessoas autorizadas.</small></p>
+<script>
+if (window.matchMedia('(max-width:700px)').matches) document.querySelectorAll('details.estacao-linha').forEach(d => d.removeAttribute('open'));
+</script>
+{% endblock %}

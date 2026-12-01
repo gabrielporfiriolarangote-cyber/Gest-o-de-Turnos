@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+</head>
+<body style="margin:0; padding:16px; font-family: 'Segoe UI', Arial, sans-serif; color:#222222; background-color:#ffffff;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:860px; border-collapse:collapse;">
+        <tr>
+            <td style="background-color:#417690; color:#ffffff; padding:12px 16px; font-size:20px; font-weight:bold;">
+                Resumo do Turno — {{ quadro.data|date:"d/m/Y" }} ({{ quadro.turno }})
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:12px 0 16px 0; font-size:13px; color:#555555;">
+                <strong>Data:</strong> {{ quadro.data|date:"d/m/Y" }}
+                &nbsp;|&nbsp;
+                <strong>Turno:</strong> {{ quadro.turno }}
+                &nbsp;|&nbsp;
+                <strong>Status:</strong> {% if quadro.finalizado %}Finalizado{% else %}Em aberto{% endif %}
+                {% if quadro.finalizado %}
+                <br>
+                <strong>Finalizado em:</strong> {{ quadro.finalizado_em|date:"d/m/Y H:i" }}
+                &nbsp;|&nbsp;
+                <strong>Por:</strong> {{ quadro.finalizado_por|default:"Usuário indisponível" }}
+                {% endif %}
+            </td>
+        </tr>
+        <tr>
+            <td style="padding-bottom:20px;">
+                <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate; border-spacing:8px 0; margin-left:-8px;">
+                    <tr>
+                        <td style="border:1px solid #dddddd; padding:12px 16px; min-width:120px; vertical-align:top; background-color:#fafafa;">
+                            <div style="font-size:12px; font-weight:bold; color:#333333; margin-bottom:4px;">Total de colaboradores</div>
+                            <div style="font-size:22px; font-weight:bold; color:#111111;">{{ resumo.total }}</div>
+                        </td>
+                        {% for indicador in resumo.indicadores %}
+                        {% if indicador.rotulo != "Não informado" or not quadro.finalizado %}
+                        <td style="border:1px solid #dddddd; padding:12px 16px; min-width:110px; vertical-align:top; background-color:#fafafa;">
+                            <div style="font-size:12px; font-weight:bold; color:#333333; margin-bottom:4px;">{{ indicador.rotulo }}</div>
+                            <div style="font-size:22px; font-weight:bold; color:#111111;">
+                                {{ indicador.quantidade }}
+                                <span style="font-size:12px; font-weight:normal; color:#555555;">({{ indicador.percentual|floatformat:1 }}%)</span>
+                            </div>
+                        </td>
+                        {% endif %}
+                        {% endfor %}
+                        <td style="border:1px solid #dddddd; padding:12px 16px; min-width:100px; vertical-align:top; background-color:#fafafa;">
+                            <div style="font-size:12px; font-weight:bold; color:#333333; margin-bottom:4px;">Reposições</div>
+                            <div style="font-size:22px; font-weight:bold; color:#111111;">
+                                {% if reposicoes != None and reposicoes.linhas %}{{ reposicoes.total }}{% else %}—{% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:8px 0 10px 0; font-size:18px; font-weight:bold; color:#333333;">
+                Distribuição operacional
+            </td>
+        </tr>
+        <tr>
+            <td style="padding-bottom:20px;">
+                <table width="100%" cellpadding="8" cellspacing="0" border="0" style="border-collapse:collapse; font-size:13px; border:1px solid #dddddd;">
+                    <thead>
+                        <tr style="background-color:#f4f6f8; color:#444444; text-align:left;">
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Estação</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Total</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Presentes</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Ausentes</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Banco de horas</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">% dos presentes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for estacao in resumo.estacoes %}
+                        <tr style="{% if forloop.counter|divisibleby:2 %}background-color:#fafafa;{% else %}background-color:#ffffff;{% endif %}">
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px; font-weight:bold; color:#222222;">{{ estacao.nome }}</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.total }}</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.presentes }}</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.ausentes }}</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.banco_horas }}</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.percentual_presentes|floatformat:1 }}%</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" style="padding:10px; color:#666666;">Nenhum colaborador neste quadro.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+        {% if reposicoes != None and reposicoes.total %}
+        <tr>
+            <td style="padding:4px 0 10px 0; font-size:16px; font-weight:bold; color:#333333;">
+                Reposições por cargo
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <table width="100%" cellpadding="8" cellspacing="0" border="0" style="border-collapse:collapse; font-size:13px; border:1px solid #dddddd; max-width:460px;">
+                    <thead>
+                        <tr style="background-color:#f4f6f8; color:#444444; text-align:left;">
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Cargo</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Reposições</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in reposicoes.linhas %}
+                        {% if item.quantidade %}
+                        <tr>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ item.cargo }}</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px; font-weight:bold;">{{ item.quantidade }}</td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+        {% endif %}
+{% if movimentacoes %}
+        <tr><td style="padding:12px 0;"><strong>Remanejamentos do dia</strong><ul>{% for movimento in movimentacoes %}<li>{{ movimento.nome_registrado }} — {% if movimento.origem_id == quadro.pk %}Remanejado para {{ movimento.destino.turno }}{% else %}Veio de {{ movimento.origem.turno }}{% endif %}</li>{% endfor %}</ul></td></tr>
+{% endif %}
+    </table>
+</body>
+</html>

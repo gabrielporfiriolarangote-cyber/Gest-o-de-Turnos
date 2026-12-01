@@ -1,0 +1,29 @@
+{% extends "operacao/portal_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 12px;">Cadastro de colaboradores</h1>
+<div style="box-sizing:border-box; width:100%; max-width:100%; overflow-x:auto; padding:2px;">
+    <form method="get" style="display:flex; flex-flow:row nowrap; align-items:center; gap:8px; width:max-content; min-width:100%; margin:0; white-space:nowrap;">
+        <label for="busca" style="margin:0;">Nome, matrícula ou perfil SAP</label>
+        <input id="busca" name="q" value="{{ q }}" maxlength="150" style="box-sizing:border-box; width:clamp(8rem, 16vw, 13rem); margin:0;">
+        <button type="submit" class="button" style="flex:none; width:auto; margin:0;">Buscar</button>
+        <a class="button" href="?" style="flex:none; width:auto; margin:0; background:transparent; border:1px solid currentColor; color:var(--link-fg, #165b70); padding-inline:9px;">Limpar filtro</a>
+        {% if perms.operacao.add_colaborador %}
+            <a href="{% url 'operacao:novo_colaborador' %}" style="flex:none;">Novo colaborador</a>
+        {% endif %}
+        <div style="display:inline-flex; flex:0 0 auto; flex-wrap:nowrap; align-items:center; gap:8px; margin-inline-start:auto;">
+            {% url 'operacao:importar_colaboradores' as url_importar %}
+            {% if url_importar %}
+            <a class="button" href="{{ url_importar }}" style="flex:none; width:auto; margin:0;">Importar colaboradores</a>
+            {% endif %}
+            {% if request.user.is_staff %}
+                {% if perms.operacao.view_colaborador or perms.operacao.change_colaborador %}
+                    <a class="button" href="{% url 'admin:operacao_colaborador_exportar_excel' %}" style="flex:none; width:auto; margin:0; position:static; align-self:center;">Exportar para Excel</a>
+                {% endif %}
+            {% endif %}
+        </div>
+    </form>
+</div>
+<div class="portal-scroll" style="max-width:100%; overflow-x:auto;"><table style="width:100%;margin:16px 0;table-layout:auto"><thead><tr><th>Matrícula</th><th>Nome</th><th>Cargo</th><th>Turno</th><th>Perfil SAP</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
+{% for p in pagina %}<tr><td>{{ p.matricula }}</td><td>{{ p.nome }}</td><td style="white-space:nowrap; overflow-wrap:normal; word-break:normal;">{{ p.cargo|default_if_none:"—" }}</td><td>{{ p.turno|default_if_none:"—" }}</td><td>{{ p.perfil_sap|default:"—" }}</td><td>{{ p.ativo|yesno:"Ativo,Inativo" }}</td><td>{% if perms.operacao.change_colaborador %}<a href="{% url 'operacao:editar_colaborador' p.pk %}">Editar</a>{% endif %}</td></tr>{% empty %}<tr><td colspan="7">Nenhum colaborador encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% if pagina.has_previous %}<a href="?q={{ q|urlencode }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %} Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} {% if pagina.has_next %}<a href="?q={{ q|urlencode }}&amp;pagina={{ pagina.next_page_number }}">Próxima</a>{% endif %}
+{% endblock %}

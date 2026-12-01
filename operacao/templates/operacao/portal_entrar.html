@@ -1,0 +1,4 @@
+{% extends "operacao/portal_base.html" %}
+{% block title %}Gestão de turno{% endblock %}
+{% block content %}<section class="portal-card portal-login"><h1>Gestão de turno</h1>
+<form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button class="button" type="submit">Entrar</button></form></section>{% endblock %}
