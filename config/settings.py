@@ -29,6 +29,10 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "10.62.60.52"]
 
+GESTAO_TURNOS_OUTLOOK_REMETENTE = os.environ.get(
+    "GESTAO_TURNOS_OUTLOOK_REMETENTE", ""
+).strip()
+
 
 # Application definition
 

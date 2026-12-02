@@ -3,6 +3,7 @@ from tempfile import TemporaryDirectory
 
 from datetime import timedelta
 from .reposicoes import calcular_reposicoes, obter_reposicoes
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -617,6 +618,16 @@ def enviar_email_quadro(request, pk):
         messages.error(request, "Informe pelo menos um e-mail no campo Para.")
         return destino
 
+    remetente = getattr(settings, "GESTAO_TURNOS_OUTLOOK_REMETENTE", "")
+    try:
+        validate_email(remetente)
+    except ValidationError:
+        messages.error(
+            request,
+            "Configure um remetente válido para o Outlook. Nenhum e-mail foi enviado ou salvo.",
+        )
+        return destino
+
     try:
         import pythoncom
         import win32com.client
@@ -662,6 +673,14 @@ def enviar_email_quadro(request, pk):
             inicializado = True
             outlook = win32com.client.Dispatch("Outlook.Application")
             mail = outlook.CreateItem(0)
+            try:
+                mail.SentOnBehalfOfName = remetente
+            except pythoncom.com_error:
+                messages.error(
+                    request,
+                    "O Outlook não aceitou o remetente configurado. Nenhum e-mail foi enviado ou salvo.",
+                )
+                return destino
             mail.To = para
             if cc:
                 mail.CC = cc
