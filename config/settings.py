@@ -17,6 +17,8 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+GESTAO_TURNOS_SEPARADORES_POR_CONFERENTE = 5
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
@@ -27,10 +29,31 @@ SECRET_KEY = 'django-insecure-ud!f)nm%v_xnfb6#t-3h-d-$4h!v-a6!6h_=&5=tlxz-utm0=y
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "10.62.60.52"]
+import socket
+
+_hosts_locais = []
+try:
+    _nome_pc = socket.gethostname()
+    _hosts_locais.extend([_nome_pc, _nome_pc.lower()])
+    _hosts_locais.extend(socket.gethostbyname_ex(_nome_pc)[2])
+except OSError:
+    pass
+
+ALLOWED_HOSTS = list({
+    "127.0.0.1",
+    "localhost",
+    "10.62.60.52",
+    "10.62.62.70",
+    ".devtunnels.ms",
+    *_hosts_locais,
+})
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.devtunnels.ms",
+]
 
 GESTAO_TURNOS_OUTLOOK_REMETENTE = os.environ.get(
-    "GESTAO_TURNOS_OUTLOOK_REMETENTE", ""
+    "GESTAO_TURNOS_OUTLOOK_REMETENTE", "indicadores.log@hypera.com.br"
 ).strip()
 
 
@@ -49,6 +72,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -118,7 +142,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
