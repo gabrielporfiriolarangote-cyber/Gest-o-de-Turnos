@@ -272,6 +272,29 @@ class ReaberturaInline(admin.TabularInline):
 
 @admin.register(QuadroDiario)
 class QuadroDiarioAdmin(admin.ModelAdmin):
+    def _bloqueado_lider(self, request):
+        user = request.user
+        return (
+            not user.is_superuser
+            and user.groups.filter(name="Líderes").exists()
+            and not user.groups.filter(name="Coordenadores").exists()
+        )
+
+    def has_module_permission(self, request):
+        if self._bloqueado_lider(request):
+            return False
+        return super().has_module_permission(request)
+
+    def has_view_permission(self, request, obj=None):
+        if self._bloqueado_lider(request):
+            return False
+        return super().has_view_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        if self._bloqueado_lider(request):
+            return False
+        return super().has_change_permission(request, obj)
+
     # Descomente caso tenha criado o template em templates/admin/operacao/quadrodiario/:
     # change_list_template = "admin/operacao/quadrodiario/change_list.html"
 
@@ -327,7 +350,7 @@ class QuadroDiarioAdmin(admin.ModelAdmin):
         urls_personalizadas = [
             path(
                 "relatorio-ausencias/",
-                self.admin_site.admin_view(relatorio_ausencias),
+                self.admin_site.admin_view(self.relatorio_ausencias_view),
                 name="operacao_quadrodiario_relatorio_ausencias",
             ),
             path(
@@ -344,7 +367,14 @@ class QuadroDiarioAdmin(admin.ModelAdmin):
 
         return urls_personalizadas + super().get_urls()
 
+    def relatorio_ausencias_view(self, request):
+        if self._bloqueado_lider(request):
+            raise PermissionDenied
+        return relatorio_ausencias(request)
+
     def reabrir_view(self, request, pk):
+        if self._bloqueado_lider(request):
+            raise PermissionDenied
         if not request.user.has_perm("operacao.reabrir_quadrodiario"):
             raise PermissionDenied
         form = ReabrirQuadroForm(request.POST if request.method == "POST" else None)
@@ -381,6 +411,8 @@ class QuadroDiarioAdmin(admin.ModelAdmin):
         return format_html('<a href="{}">Cancelar quadro</a>', reverse(f"{self.admin_site.name}:operacao_quadrodiario_cancelar", args=[obj.pk]))
 
     def cancelar_view(self, request, pk):
+        if self._bloqueado_lider(request):
+            raise PermissionDenied
         if not request.user.has_perm("operacao.cancelar_quadrodiario"):
             raise PermissionDenied
         form = CancelarQuadroForm(request.POST if request.method == "POST" else None)

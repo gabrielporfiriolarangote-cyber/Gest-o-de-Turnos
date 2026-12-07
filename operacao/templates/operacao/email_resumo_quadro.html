@@ -65,29 +65,64 @@
                     <thead>
                         <tr style="background-color:#f4f6f8; color:#444444; text-align:left;">
                             <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Estação</th>
-                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Total</th>
-                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Presentes</th>
-                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Ausentes</th>
-                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Banco de horas</th>
-                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">% dos presentes</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase; text-align:center;">Meta / Fixo</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase; text-align:center;">Presentes</th>
+                            <th style="border-bottom:2px solid #cccccc; padding:8px 10px; font-size:11px; text-transform:uppercase;">Saldo / Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for estacao in resumo.estacoes %}
                         <tr style="{% if forloop.counter|divisibleby:2 %}background-color:#fafafa;{% else %}background-color:#ffffff;{% endif %}">
-                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px; font-weight:bold; color:#222222;">{{ estacao.nome }}</td>
-                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.total }}</td>
-                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.presentes }}</td>
-                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.ausentes }}</td>
-                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.banco_horas }}</td>
-                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">{{ estacao.percentual_presentes|floatformat:1 }}%</td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px; font-weight:bold; color:#222222;">
+                                {{ estacao.nome }}{% if estacao.regra %} <span style="font-weight:normal; font-size:11px; color:#666666;">({{ estacao.regra }})</span>{% endif %}
+                            </td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px; text-align:center; color:#444444;">
+                                {% if estacao.meta != None %}{{ estacao.meta }}{% else %}—{% endif %}
+                            </td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px; text-align:center; font-weight:bold; color:#111111;">
+                                {{ estacao.presentes }}
+                            </td>
+                            <td style="border-bottom:1px solid #eeeeee; padding:8px 10px;">
+                                {% if estacao.status_tipo == "ok" %}
+                                    <strong style="color:#1b6e32;">{{ estacao.status_rotulo }}</strong>
+                                {% elif estacao.status_tipo == "falta" %}
+                                    <strong style="color:#b42318;">{{ estacao.status_rotulo }}</strong>
+                                {% elif estacao.status_tipo == "acima" %}
+                                    <strong style="color:#1d4ed8;">{{ estacao.status_rotulo }}</strong>
+                                {% else %}
+                                    <span style="color:#777777;">—</span>
+                                {% endif %}
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" style="padding:10px; color:#666666;">Nenhum colaborador neste quadro.</td>
+                            <td colspan="4" style="padding:10px; color:#666666;">Nenhuma estação registrada neste quadro.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
+                    <tfoot>
+                        <tr style="background-color:#f8f9fa;">
+                            <td colspan="4" style="padding:10px 12px; border-top:2px solid #cccccc; color:#222222; line-height:1.5;">
+                                <strong>Ausentes ({% if resumo.ausentes_resumo.total %}{{ resumo.ausentes_resumo.total }}{% else %}0{% endif %}):</strong>
+                                {% if resumo.ausentes_resumo.total %}
+                                    {% if resumo.ausentes_resumo.por_motivo %}
+                                    <span style="font-size:12px; color:#555555;">
+                                        ({% for item in resumo.ausentes_resumo.por_motivo %}{{ item.motivo }}: <strong>{{ item.quantidade }}</strong>{% if not forloop.last %} &nbsp;|&nbsp; {% endif %}{% endfor %})
+                                    </span>
+                                    {% endif %}
+                                    <div style="margin-top:6px;">
+                                        {% for pessoa in resumo.ausentes_resumo.colaboradores %}
+                                        <div style="padding:2px 0; font-size:13px;">
+                                            &bull; {{ pessoa.nome }} &mdash; <strong>{{ pessoa.motivo }}</strong>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                {% else %}
+                                    Nenhuma ausência registrada neste turno.
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </tfoot>
                 </table>
             </td>
         </tr>

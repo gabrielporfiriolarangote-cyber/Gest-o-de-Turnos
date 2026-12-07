@@ -212,11 +212,13 @@
         overflow-wrap: anywhere;
     }
     .tabela-colaboradores-container .col-check { width: 2rem; text-align: center; }
-    .tabela-colaboradores-container .quadro-editavel .col-situacao { width: 13%; }
-    .tabela-colaboradores-container .quadro-editavel .col-estacao { width: 38%; }
-    .tabela-colaboradores-container .quadro-editavel .col-motivo { width: 24%; }
+    .tabela-colaboradores-container .quadro-editavel .col-nome-th,
+    .tabela-colaboradores-container .quadro-editavel .col-nome { width: 15%; }
+    .tabela-colaboradores-container .quadro-editavel .col-situacao { width: 8.5%; }
+    .tabela-colaboradores-container .quadro-editavel .col-estacao { width: 51.5%; }
+    .tabela-colaboradores-container .quadro-editavel .col-motivo { width: 22%; }
     .info-colab { display: flex; justify-content: flex-start; min-width: 0; }
-    .info-colab > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .info-colab > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
     .info-colab > .info-icon { flex: 0 0 17px; }
     .tooltip-box.tooltip-lado {
         left: 0; top: 100%; margin-left: 0; transform: none;
@@ -310,6 +312,7 @@
         }
         .tabela-colaboradores-container tbody td { padding: 4px 0; }
         .tabela-colaboradores-container tbody td.col-separador { border: 0; }
+        .tabela-colaboradores-container .quadro-editavel td.col-nome,
         .tabela-colaboradores-container .quadro-editavel td.col-situacao,
         .tabela-colaboradores-container .quadro-editavel td.col-estacao,
         .tabela-colaboradores-container .quadro-editavel td.col-motivo { width: auto; }
@@ -320,12 +323,12 @@
             font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
             color: var(--body-quiet-color, #5b6b7b); margin-bottom: 6px;
         }
-        /* Só mostra o que faz sentido: estação para PR e AU, motivo para AU */
-        .tabela-colaboradores-container tr.linha-colaborador:not([data-sit="PR"]):not([data-sit="AU"]) td.col-estacao,
+        /* Só mostra o que faz sentido: estação apenas para PR, motivo apenas para AU */
+        .tabela-colaboradores-container tr.linha-colaborador:not([data-sit="PR"]) td.col-estacao,
         .tabela-colaboradores-container tr.linha-colaborador:not([data-sit="AU"]) td.col-motivo { display: none; }
 
         .situacao-opcoes, .estacao-opcoes, .motivo-opcoes { display: grid; gap: 8px; margin: 0; justify-content: stretch; }
-        .situacao-opcoes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .situacao-opcoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .estacao-opcoes, .motivo-opcoes { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
         .situacao-opcoes label, .estacao-opcoes label, .motivo-opcoes label {
             position: relative; justify-content: center; min-height: 42px; padding: 8px 4px;
@@ -366,6 +369,8 @@
 #form-quadro .quadro-editavel .errorlist li { list-style: none; margin: 0; padding: 0; }
 #form-quadro .quadro-editavel .errorlist li::marker { content: ""; }
 #form-quadro .linha-colaborador[hidden] { display: none !important; }
+#form-quadro .linha-colaborador[data-sit="AU"] .estacao-opcoes,
+#form-quadro .linha-colaborador[data-sit="PR"] .motivo-opcoes { opacity: 0.3; pointer-events: none; }
 #form-quadro .quadro-filtro {
     display: block; margin: 3px auto 0; width: 100%; max-width: 12rem; min-height: 28px;
     padding: 2px 4px; font-size: 11px; box-sizing: border-box;
@@ -494,26 +499,44 @@
         <table style="width: 100%;">
             <thead><tr>
                 <th scope="col">Estação</th>
-                <th scope="col">Total</th>
+                <th scope="col">Meta / Fixo</th>
                 <th scope="col">Presentes</th>
-                <th scope="col">Ausentes</th>
-                <th scope="col">Banco de horas</th>
-                <th scope="col">% dos presentes</th>
+                <th scope="col">Saldo / Status</th>
             </tr></thead>
             <tbody>
                 {% for estacao in resumo.estacoes %}
                 <tr>
-                    <th scope="row">{{ estacao.nome }}</th>
-                    <td>{{ estacao.total }}</td>
-                    <td>{{ estacao.presentes }}</td>
-                    <td>{{ estacao.ausentes }}</td>
-                    <td>{{ estacao.banco_horas }}</td>
-                    <td>{{ estacao.percentual_presentes|floatformat:1 }}%</td>
+                    <th scope="row">{{ estacao.nome }}{% if estacao.regra %} <small style="font-weight:normal;opacity:0.75;">({{ estacao.regra }})</small>{% endif %}</th>
+                    <td>{% if estacao.meta != None %}{{ estacao.meta }}{% else %}—{% endif %}</td>
+                    <td><strong>{{ estacao.presentes }}</strong></td>
+                    <td>
+                        {% if estacao.status_tipo == "ok" %}
+                            <strong style="color:#1b6e32;">{{ estacao.status_rotulo }}</strong>
+                        {% elif estacao.status_tipo == "falta" %}
+                            <strong style="color:#b42318;">{{ estacao.status_rotulo }}</strong>
+                        {% elif estacao.status_tipo == "acima" %}
+                            <strong style="color:#1d4ed8;">{{ estacao.status_rotulo }}</strong>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="5">Nenhum colaborador neste quadro.</td></tr>
+                <tr><td colspan="4">Nenhuma estação registrada neste quadro.</td></tr>
                 {% endfor %}
             </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="4" style="padding-top:10px;">
+                        <strong>Resumo de ausentes:</strong>
+                        {% if resumo.ausentes_resumo.total %}
+                            <strong>{{ resumo.ausentes_resumo.total }}</strong> colaborador{{ resumo.ausentes_resumo.total|pluralize:"es" }}{% if resumo.ausentes_resumo.por_motivo %} — {% for item in resumo.ausentes_resumo.por_motivo %}{{ item.motivo }}: <strong>{{ item.quantidade }}</strong>{% if not forloop.last %} | {% endif %}{% endfor %}{% endif %}
+                        {% else %}
+                            Nenhuma ausência registrada neste turno.
+                        {% endif %}
+                    </td>
+                </tr>
+            </tfoot>
         </table>
     </div>
     </section>
@@ -660,7 +683,7 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
 
 
     <div class="tabela-colaboradores-container">
-{% if pode_editar %}<details class="guia-mobile"><summary><span class="ver">Ver legenda das siglas</span><span class="fechar">Fechar legenda das siglas</span></summary><p>Marque a situação primeiro. Para presente, escolha a estação. Para ausente, escolha a estação prevista e o motivo.</p><section><strong>Situação</strong><dl id="guia-situacao"></dl></section><section><strong>Estação do dia</strong><dl id="guia-estacao"></dl></section><section><strong>Motivo da ausência</strong><dl id="guia-motivo"></dl></section></details>{% endif %}
+{% if pode_editar %}<details class="guia-mobile"><summary><span class="ver">Ver legenda das siglas</span><span class="fechar">Fechar legenda das siglas</span></summary><p>Marque a situação primeiro. Para presente, escolha a estação do dia. Para ausente, escolha apenas o motivo.</p><section><strong>Situação</strong><dl id="guia-situacao"></dl></section><section><strong>Estação do dia</strong><dl id="guia-estacao"></dl></section><section><strong>Motivo da ausência</strong><dl id="guia-motivo"></dl></section></details>{% endif %}
         <table{% if pode_editar %} class="quadro-editavel"{% endif %}>
             {% if pode_editar %}
                 <caption id="quadro-estado-filtro" aria-live="polite"></caption>
@@ -677,7 +700,7 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
                         </th>
                     {% endif %}
             
-                    <th scope="col" class="col-texto">Colaborador</th>
+                    <th scope="col" class="col-texto col-nome-th">Colaborador</th>
                     {% if not pode_editar %}<th scope="col" class="col-texto">Cargo</th>{% endif %}
                     <th scope="col" class="col-centro col-separador col-situacao{% if pode_editar %} quadro-filtro-col{% endif %}">
                         <span class="quadro-titulo-filtro">Situação</span>
@@ -694,7 +717,6 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
                             <option value="">Todos</option>
                             <option value="PRESENTE">Presentes</option>
                             <option value="AUSENTE">Ausentes</option>
-                            <option value="BANCO_HORAS">Banco de horas</option>
                             <option value="PENDENTE">Não informados</option>
                         </select>
                         {% endif %}
@@ -755,7 +777,7 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
                             {{ linha.non_field_errors }}
 
                             <span class="tooltip-container info-colab" tabindex="0" aria-label="Matrícula e cargo de {{ linha.instance.nome_registrado }}">
-                                <strong title="{{ linha.instance.nome_registrado }}">{{ linha.instance.nome_registrado }}</strong>
+                                <strong class="nome-exibicao" title="{{ linha.instance.nome_registrado }}" data-nome-completo="{{ linha.instance.nome_registrado }}">{{ linha.instance.nome_registrado }}</strong>
                                 <span class="info-icon">ⓘ</span>
                                 <span class="tooltip-box tooltip-lado">
                                     <span class="tooltip-item"><b>Nome:</b> {{ linha.instance.nome_registrado }}</span>
@@ -855,10 +877,10 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
     };
     const completa = (linha) => {
         const sit = marcado(linha, 'situacao-opcoes');
-        if (!sit.radio || !sit.valor || sit.valor === 'PENDENTE') return false;
+        if (!sit.radio || !sit.valor || sit.valor === 'PENDENTE' || sit.valor === 'BANCO_HORAS') return false;
         if (sit.rotulo === 'PR') return !!marcado(linha, 'estacao-opcoes').valor;
-        if (sit.rotulo === 'AU') return !!marcado(linha, 'estacao-opcoes').valor && !!marcado(linha, 'motivo-opcoes').valor;
-        return true;
+        if (sit.rotulo === 'AU') return !!marcado(linha, 'motivo-opcoes').valor;
+        return false;
     };
     const filtros = Object.fromEntries(['situacao', 'estacao', 'motivo'].map(campo =>
         [campo, document.getElementById('quadro-filtro-' + campo)]));
@@ -886,6 +908,7 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
                 usadas.situacao.set(situacao, rotulosSituacao.get(situacao));
             }
             for (const campo of ['estacao', 'motivo']) {
+                if (campo === 'estacao' && situacao !== 'PRESENTE') continue;
                 if (campo === 'motivo' && situacao !== 'AUSENTE') continue;
                 const { valor } = marcado(linha, campo + '-opcoes');
                 if (valor && !usadas[campo].has(valor)) {
@@ -920,7 +943,7 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
             linha.hidden = Boolean(
                 (soSelecionados?.checked && !selecionada(linha)) ||
                 (situacaoFiltro && situacao !== situacaoFiltro) ||
-                (estacaoFiltro && marcado(linha, 'estacao-opcoes').valor !== estacaoFiltro) ||
+                (estacaoFiltro && (situacao !== 'PRESENTE' || marcado(linha, 'estacao-opcoes').valor !== estacaoFiltro)) ||
                 (motivoFiltro && (situacao !== 'AUSENTE' || marcado(linha, 'motivo-opcoes').valor !== motivoFiltro))
             );
             if (!linha.hidden) visiveis++;
@@ -952,12 +975,19 @@ document.querySelectorAll('.remanejamento-confirmar').forEach(form => {
     };
     document.getElementById('form-quadro').addEventListener('change', e => {
         if (!e.target.matches('.linha-colaborador input[type="radio"]')) return;
-        if (e.target.matches('.situacao-opcoes input') && e.target.value === 'PRESENTE') {
+        if (e.target.matches('.situacao-opcoes input')) {
             const linha = e.target.closest('.linha-colaborador');
-            const vazio = linha.querySelector('.motivo-opcoes input[type="radio"][value=""]');
-            const motivoAtual = marcado(linha, 'motivo-opcoes').radio;
-            if (vazio) vazio.checked = true;
-            else if (motivoAtual) motivoAtual.checked = false;
+            if (e.target.value === 'PRESENTE') {
+                const vazio = linha.querySelector('.motivo-opcoes input[type="radio"][value=""]');
+                const motivoAtual = marcado(linha, 'motivo-opcoes').radio;
+                if (vazio) vazio.checked = true;
+                else if (motivoAtual) motivoAtual.checked = false;
+            } else if (e.target.value === 'AUSENTE') {
+                const vazioEst = linha.querySelector('.estacao-opcoes input[type="radio"][value=""]');
+                const estAtual = marcado(linha, 'estacao-opcoes').radio;
+                if (vazioEst) vazioEst.checked = true;
+                else if (estAtual) estAtual.checked = false;
+            }
         }
         atualizar();
     });
@@ -1196,8 +1226,14 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         let aplicadas = 0;
+        let ignoradasAusentes = 0;
 
         selecionadas.forEach(function (linha) {
+            const sitMarcada = linha.querySelector('input[name$="-situacao"]:checked');
+            if (sitMarcada && sitMarcada.value === "AUSENTE") {
+                ignoradasAusentes++;
+                return;
+            }
             const radio = linha.querySelector(
                 'input[name$="-estacao"][value="' + valor + '"]'
             );
@@ -1217,7 +1253,12 @@ document.addEventListener("DOMContentLoaded", function () {
             "Confira e clique em Salvar alterações."
         );
 
-        if (aplicadas < selecionadas.length) {
+        if (ignoradasAusentes) {
+            aviso.textContent += (
+                " " + ignoradasAusentes +
+                " linha(s) marcada(s) como Ausente foram ignoradas (ausentes não usam estação)."
+            );
+        } else if (aplicadas < selecionadas.length) {
             aviso.textContent += (
                 " Algumas linhas não foram alteradas porque " +
                 "essa estação não está disponível nelas."
@@ -1233,6 +1274,25 @@ document.addEventListener("DOMContentLoaded", function () {
 {% if pode_editar %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    const PREPOSICOES_NOME = new Set(["de", "da", "do", "das", "dos", "e"]);
+    function abreviarDoisNomes(nomeCompleto) {
+        const partes = (nomeCompleto || "").trim().split(/\s+/).filter(Boolean);
+        if (partes.length <= 2) return partes.join(" ");
+        const principais = [partes[0]];
+        for (let i = 1; i < partes.length; i++) {
+            const p = partes[i];
+            if (!PREPOSICOES_NOME.has(p.toLowerCase())) {
+                principais.push(p);
+                break;
+            }
+        }
+        return principais.join(" ");
+    }
+    document.querySelectorAll(".quadro-editavel .nome-exibicao[data-nome-completo]").forEach(function (el) {
+        const completo = el.getAttribute("data-nome-completo") || el.textContent;
+        el.textContent = abreviarDoisNomes(completo);
+    });
+
     function normalizar(texto) {
         return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     }

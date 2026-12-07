@@ -18,7 +18,12 @@ from django.template.loader import render_to_string
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from .informativo_views import gerar_pdf_informativo
+from .informativo_views import (
+    eh_motivo_banco_horas,
+    gerar_pdf_informativo,
+    normalizar_chave_operacional,
+    obter_meta_estacao,
+)
 
 
 
@@ -30,6 +35,7 @@ from .models import (
     Colaborador,
     Estacao,
     LancamentoDiario,
+    MotivoAusencia,
     QuadroDiario,
     RemanejamentoDiario,
 )
@@ -119,7 +125,7 @@ def replicar_quadro_ontem(request, data, turno):
         )
         quadro = QuadroDiario.objects.select_for_update().get(pk=quadro.pk)
         if quadro.finalizado or quadro.cancelado or quadro.lancamentos.exists():
-            messages.warning(request, "A cópia foi bloqueada: o quadro de hoje já tem lançamentos ou está encerrado. Nenhum lançamento foi alterado.")
+            messages.warning(request, "A cópia foi bloqueada: o quadro da data selecionada já tem lançamentos ou está encerrado. Nenhum lançamento foi alterado.")
             return redirect("operacao:detalhe_quadro", pk=quadro.pk)
 
         pessoas = Colaborador.objects.filter(
@@ -127,6 +133,14 @@ def replicar_quadro_ontem(request, data, turno):
         ).exclude(
             pk__in=RemanejamentoDiario.objects.filter(data=data).values("colaborador_id")
         ).select_related("cargo")
+        motivo_bh_padrao = next(
+            (
+                nome
+                for nome in MotivoAusencia.objects.filter(ativo=True).values_list("nome", flat=True)
+                if eh_motivo_banco_horas(nome)
+            ),
+            "",
+        )
         for pessoa in pessoas:
             anterior = anteriores.get(pessoa.pk)
             dados = {
@@ -134,22 +148,35 @@ def replicar_quadro_ontem(request, data, turno):
                 "nome_registrado": pessoa.nome,
                 "cargo_registrado": pessoa.cargo.nome if pessoa.cargo_id else "",
             }
-            # Uma estação desativada não é reutilizada automaticamente.
-            utilizavel = anterior is not None and (
-                anterior.estacao_id is None or anterior.estacao.ativa
-            )
-            if utilizavel:
-                dados.update(
-                    situacao=anterior.situacao,
-                    estacao_id=anterior.estacao_id,
-                    estacao_registrada=anterior.estacao.nome if anterior.estacao_id else "",
-                    motivo_ausencia=(
-                        anterior.motivo_ausencia
-                        if anterior.situacao == LancamentoDiario.Situacao.AUSENTE
-                        else ""
-                    ),
-                )
-                copiados += 1
+            if anterior is not None:
+                if anterior.situacao == LancamentoDiario.Situacao.PRESENTE and (
+                    anterior.estacao_id is not None and anterior.estacao.ativa
+                ):
+                    dados.update(
+                        situacao=LancamentoDiario.Situacao.PRESENTE,
+                        estacao_id=anterior.estacao_id,
+                        estacao_registrada=anterior.estacao.nome,
+                        motivo_ausencia="",
+                    )
+                    copiados += 1
+                elif anterior.situacao == LancamentoDiario.Situacao.AUSENTE and anterior.motivo_ausencia:
+                    dados.update(
+                        situacao=LancamentoDiario.Situacao.AUSENTE,
+                        estacao_id=None,
+                        estacao_registrada="",
+                        motivo_ausencia=anterior.motivo_ausencia,
+                    )
+                    copiados += 1
+                elif anterior.situacao == LancamentoDiario.Situacao.BANCO_HORAS and motivo_bh_padrao:
+                    dados.update(
+                        situacao=LancamentoDiario.Situacao.AUSENTE,
+                        estacao_id=None,
+                        estacao_registrada="",
+                        motivo_ausencia=motivo_bh_padrao,
+                    )
+                    copiados += 1
+                else:
+                    pendentes += 1
             else:
                 pendentes += 1
             LancamentoDiario.objects.create(quadro=quadro, colaborador=pessoa, **dados)
@@ -164,13 +191,18 @@ def replicar_quadro_ontem(request, data, turno):
 def selecionar_quadro(request):
     verificar_consulta(request.user)
 
+    pode_escolher_data = (
+        request.user.is_superuser
+        or request.user.groups.filter(name="Coordenadores").exists()
+    )
     form = SelecionarQuadroForm(
         request.POST if request.method == "POST" else None,
         initial={"data": timezone.localdate()},
+        pode_escolher_data=pode_escolher_data,
     )
 
     if request.method == "POST" and form.is_valid():
-        data = timezone.localdate()
+        data = form.cleaned_data["data"]
         turno = form.cleaned_data["turno"]
         if request.POST.get("acao") == "replicar_ontem":
             return replicar_quadro_ontem(request, data, turno)
@@ -272,7 +304,12 @@ def selecionar_quadro(request):
             "is_nav_sidebar_enabled": False,
 
             "form": form,
-            "ontem": timezone.localdate() - timedelta(days=1),
+            "pode_escolher_data": pode_escolher_data,
+            "ontem": (
+                form.cleaned_data["data"] - timedelta(days=1)
+                if form.is_bound and form.is_valid()
+                else timezone.localdate() - timedelta(days=1)
+            ),
             "pode_replicar": request.user.has_perms([
                 "operacao.add_quadrodiario",
                 "operacao.add_lancamentodiario",
@@ -287,50 +324,118 @@ def selecionar_quadro(request):
 def calcular_resumo_quadro(quadro):
     # Consulta independente dos formulários: nunca inclui alterações não salvas.
     linhas = list(lancamentos_operacionais(quadro).values(
-        "situacao", "estacao_id", "estacao_registrada", "estacao__nome",
+        "situacao",
+        "estacao_id",
+        "estacao_registrada",
+        "estacao__nome",
+        "motivo_ausencia",
+        "nome_registrado",
+        "colaborador__nome",
     ))
     situacoes = LancamentoDiario.Situacao
     total = len(linhas)
     contagens = {valor: 0 for valor in situacoes.values}
+
     estacoes = {}
+    for est in Estacao.objects.filter(ativa=True).order_by("nome"):
+        chave_est = est.nome.casefold()
+        estacoes[chave_est] = {
+            "nome": est.nome,
+            "presentes": 0,
+        }
+
+    motivos_ausencia = {}
+    banco_horas_por_motivo = 0
+    lista_ausentes = []
+    lista_banco_horas = []
+
     for linha in linhas:
         situacao = linha["situacao"]
         contagens[situacao] = contagens.get(situacao, 0) + 1
-        chave = linha["estacao_id"]
-        nome = (linha["estacao_registrada"] or linha["estacao__nome"] or "Sem estação")
-        if chave not in estacoes:
-            estacoes[chave] = {
-                "nome": nome, "total": 0, "presentes": 0,
-                "ausentes": 0, "banco_horas": 0, "pendentes": 0,
-            }
-        grupo = estacoes[chave]
-        grupo["total"] += 1
-        campo = {
-            situacoes.PRESENTE: "presentes",
-            situacoes.AUSENTE: "ausentes",
-            situacoes.BANCO_HORAS: "banco_horas",
-            situacoes.PENDENTE: "pendentes",
-        }.get(situacao)
-        if campo:
-            grupo[campo] += 1
+        nome_pessoa = (linha["nome_registrado"] or linha["colaborador__nome"] or "Colaborador").strip()
+        if situacao == situacoes.PRESENTE:
+            nome = (linha["estacao_registrada"] or linha["estacao__nome"] or "Sem estação").strip()
+            chave_est = nome.casefold()
+            if chave_est not in estacoes:
+                estacoes[chave_est] = {
+                    "nome": nome,
+                    "presentes": 0,
+                }
+            estacoes[chave_est]["presentes"] += 1
+        elif situacao == situacoes.AUSENTE:
+            motivo = (linha["motivo_ausencia"] or "").strip() or "Não informado"
+            motivos_ausencia[motivo] = motivos_ausencia.get(motivo, 0) + 1
+            lista_ausentes.append({"nome": nome_pessoa, "motivo": motivo})
+            if eh_motivo_banco_horas(motivo):
+                banco_horas_por_motivo += 1
+                lista_banco_horas.append({"nome": nome_pessoa, "motivo": motivo})
+        elif situacao == situacoes.BANCO_HORAS:
+            lista_banco_horas.append({"nome": nome_pessoa, "motivo": "Banco de horas"})
+
+    presentes_separacao = sum(
+        grupo["presentes"]
+        for grupo in estacoes.values()
+        if normalizar_chave_operacional(grupo["nome"]).startswith("separacao")
+    )
+
+    presentes = contagens[situacoes.PRESENTE]
+    for grupo in estacoes.values():
+        meta, regra = obter_meta_estacao(grupo["nome"], presentes_separacao)
+        grupo["meta"] = meta
+        grupo["regra"] = regra
+        if meta is None:
+            grupo["saldo"] = None
+            grupo["status_rotulo"] = "—"
+            grupo["status_tipo"] = "sem_meta"
+        else:
+            saldo = grupo["presentes"] - meta
+            grupo["saldo"] = saldo
+            if saldo == 0:
+                grupo["status_rotulo"] = "OK"
+                grupo["status_tipo"] = "ok"
+            elif saldo < 0:
+                faltam = abs(saldo)
+                grupo["status_rotulo"] = (
+                    f"{saldo} (Falta 1)" if faltam == 1 else f"{saldo} (Faltam {faltam})"
+                )
+                grupo["status_tipo"] = "falta"
+            else:
+                grupo["status_rotulo"] = f"+{saldo}"
+                grupo["status_tipo"] = "acima"
+        grupo["percentual_presentes"] = (
+            grupo["presentes"] * 100 / presentes if presentes else 0
+        )
 
     indicadores = []
     for valor, rotulo in situacoes.choices:
         quantidade = contagens[valor]
+        if valor == situacoes.BANCO_HORAS and quantidade == 0:
+            continue
         indicadores.append({
             "rotulo": rotulo, "quantidade": quantidade,
             "percentual": quantidade * 100 / total if total else 0,
         })
-    presentes = contagens[situacoes.PRESENTE]
-    for grupo in estacoes.values():
-        grupo["percentual_presentes"] = (
-            grupo["presentes"] * 100 / presentes if presentes else 0
-        )
+
+    por_motivo = [
+        {"motivo": m, "quantidade": q}
+        for m, q in sorted(motivos_ausencia.items(), key=lambda item: (-item[1], item[0].casefold()))
+    ]
+    banco_horas_total = banco_horas_por_motivo + contagens.get(situacoes.BANCO_HORAS, 0)
+
     return {
         "total": total,
         "indicadores": indicadores,
         "reposicoes": obter_reposicoes(quadro),
         "estacoes": sorted(estacoes.values(), key=lambda item: item["nome"].casefold()),
+        "ausentes_resumo": {
+            "total": contagens[situacoes.AUSENTE],
+            "por_motivo": por_motivo,
+            "colaboradores": sorted(lista_ausentes, key=lambda item: item["nome"].casefold()),
+        },
+        "banco_horas_resumo": {
+            "total": banco_horas_total,
+            "colaboradores": sorted(lista_banco_horas, key=lambda item: item["nome"].casefold()),
+        },
     }
 
 
@@ -450,8 +555,9 @@ def detalhe_quadro(request, pk):
         request.method == "POST"
         and request.POST.get("acao") == "finalizar"
     )
-    pode_finalizar = pode_editar and request.user.has_perm(
-        "operacao.change_quadrodiario"
+    pode_finalizar = pode_editar and (
+        request.user.has_perm("operacao.finalizar_quadrodiario")
+        or request.user.has_perm("operacao.change_quadrodiario")
     )
     if finalizar and not pode_finalizar:
         raise PermissionDenied
@@ -520,14 +626,21 @@ def detalhe_quadro(request, pk):
                     messages.error(request, "Não é possível finalizar um quadro vazio.")
                 for formulario in formset.forms:
                     dados = formulario.cleaned_data
-                    if dados.get("situacao") == LancamentoDiario.Situacao.PENDENTE:
+                    sit = dados.get("situacao")
+                    if sit == LancamentoDiario.Situacao.PENDENTE:
                         formulario.add_error("situacao", "Defina a situação antes de finalizar.")
                         valido = False
-                    if (
-                        dados.get("situacao") == LancamentoDiario.Situacao.PRESENTE
-                        and not dados.get("estacao")
-                    ):
+                    elif sit == LancamentoDiario.Situacao.BANCO_HORAS:
+                        formulario.add_error(
+                            "situacao",
+                            "Marque Ausente e informe Banco de horas no motivo da ausência.",
+                        )
+                        valido = False
+                    elif sit == LancamentoDiario.Situacao.PRESENTE and not dados.get("estacao"):
                         formulario.add_error("estacao", "Informe a estação do colaborador presente.")
+                        valido = False
+                    elif sit == LancamentoDiario.Situacao.AUSENTE and not dados.get("motivo_ausencia"):
+                        formulario.add_error("motivo_ausencia", "Informe o motivo da ausência.")
                         valido = False
 
             if valido:
@@ -618,7 +731,10 @@ def enviar_email_quadro(request, pk):
         messages.error(request, "Informe pelo menos um e-mail no campo Para.")
         return destino
 
-    remetente = getattr(settings, "GESTAO_TURNOS_OUTLOOK_REMETENTE", "")
+    remetente = (
+        getattr(settings, "GESTAO_TURNOS_OUTLOOK_REMETENTE", "")
+        or "indicadores.log@hypera.com.br"
+    ).strip()
     try:
         validate_email(remetente)
     except ValidationError:

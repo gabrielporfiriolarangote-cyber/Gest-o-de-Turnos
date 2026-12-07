@@ -11,7 +11,7 @@
 <section class="portal-card"><p class="portal-eyebrow">Operação diária</p>
     <h1>{% if perms.operacao.change_quadrodiario %}Operação dos turnos{% else %}Lançamento diário{% endif %}</h1>
 
-    <p>Selecione o turno de hoje para abrir o quadro.</p>
+    <p>{% if pode_escolher_data %}Selecione a data e o turno para abrir o quadro.{% else %}Selecione o turno de hoje para abrir o quadro.{% endif %}</p>
 
     <form method="post">
         {% csrf_token %}
@@ -24,14 +24,14 @@
         {% if pode_replicar %}
         <button type="submit" class="button" name="acao" value="replicar_ontem"
                 style="margin: 8px 0 8px 12px;">
-            Replicar quadro de ontem
+            {% if pode_escolher_data %}Replicar dia anterior{% else %}Replicar quadro de ontem{% endif %}
         </button>
         {% endif %}
     </form>
 
     {% if pode_replicar %}
     <p><br><br><strong>Replicar:</strong> copia os dados salvos de {{ ontem|date:"d/m/Y" }}
-       do turno selecionado para hoje. O novo quadro fica em aberto.</p>
+       do turno selecionado para {% if pode_escolher_data %}a data escolhida{% else %}hoje{% endif %}. O novo quadro fica em aberto.</p>
     <p><br></p>
     {% endif %}
     <p>

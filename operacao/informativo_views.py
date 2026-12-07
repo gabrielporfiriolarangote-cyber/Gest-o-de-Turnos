@@ -1,5 +1,8 @@
+import math
+import unicodedata
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.staticfiles import finders
 from django.template.loader import render_to_string
@@ -9,9 +12,108 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 
-from .models import LancamentoDiario, QuadroDiario
+from .models import Estacao, LancamentoDiario, QuadroDiario
 from .reposicoes import obter_reposicoes
 from .remanejamentos import lancamentos_operacionais, movimentacoes_quadro
+
+
+METAS_FIXAS_ESTACAO_PADRAO = {
+    "auto portante": 4,
+    "autoportante": 4,
+    "embarque": 1,
+    "fracionado": 1,
+    "gravacao": 8,
+    "inversor": 1,
+    "inversor de paletes": 1,
+    "inversor de palete": 1,
+    "lider": 5,
+    "lideres": 5,
+    "retratil": 4,
+    "trilateral": 1,
+}
+
+
+def normalizar_chave_operacional(texto):
+    texto = unicodedata.normalize("NFKD", str(texto or ""))
+    sem_acentos = "".join(c for c in texto if not unicodedata.combining(c))
+    return " ".join(sem_acentos.lower().split())
+
+
+def meta_padrao_inicial_estacao(nome_estacao):
+    norm = normalizar_chave_operacional(nome_estacao)
+    if norm in METAS_FIXAS_ESTACAO_PADRAO:
+        return METAS_FIXAS_ESTACAO_PADRAO[norm]
+    if norm.startswith("inversor"):
+        return METAS_FIXAS_ESTACAO_PADRAO["inversor"]
+    if norm.startswith("lider"):
+        return METAS_FIXAS_ESTACAO_PADRAO["lider"]
+    return None
+
+
+def eh_motivo_banco_horas(motivo):
+    norm = normalizar_chave_operacional(motivo)
+    return (
+        norm in {"banco de horas", "banco de hora", "banco horas", "bh"}
+        or "banco de hora" in norm
+        or "banco horas" in norm
+    )
+
+
+SEPARADORES_POR_CONFERENTE_PADRAO = 5
+CHAVE_DIVISOR_CONFERENCIA = "__separadores_por_conferente__"
+
+
+def obter_separadores_por_conferente():
+    valor = getattr(
+        settings,
+        "GESTAO_TURNOS_SEPARADORES_POR_CONFERENTE",
+        SEPARADORES_POR_CONFERENTE_PADRAO,
+    )
+    try:
+        return max(int(valor), 1)
+    except (TypeError, ValueError):
+        return SEPARADORES_POR_CONFERENTE_PADRAO
+
+
+def mapear_metas_atuais_estacoes():
+    """Retorna {chave_normalizada: meta_fixa_ou_None} direto do cadastro de Estação."""
+    mapa = {CHAVE_DIVISOR_CONFERENCIA: obter_separadores_por_conferente()}
+    for nome, meta_fixa in Estacao.objects.values_list("nome", "meta_fixa"):
+        mapa[normalizar_chave_operacional(nome)] = meta_fixa
+    return mapa
+
+
+def obter_mapa_metas_quadro(quadro):
+    """Em quadros finalizados usa o snapshot salvo (se existir); em abertos lê do cadastro."""
+    registradas = getattr(quadro, "metas_estacoes_registradas", None)
+    if quadro.finalizado and isinstance(registradas, dict):
+        mapa = {}
+        for k, v in registradas.items():
+            if k == CHAVE_DIVISOR_CONFERENCIA:
+                mapa[CHAVE_DIVISOR_CONFERENCIA] = v
+            else:
+                mapa[normalizar_chave_operacional(k)] = v
+        return mapa
+    return mapear_metas_atuais_estacoes()
+
+
+def obter_meta_estacao(nome_estacao, presentes_separacao, mapa_metas=None):
+    norm = normalizar_chave_operacional(nome_estacao)
+    if mapa_metas is None:
+        mapa_metas = mapear_metas_atuais_estacoes()
+
+    meta_cadastrada = mapa_metas.get(norm)
+    if meta_cadastrada is not None:
+        return int(meta_cadastrada), ""
+    if norm.startswith("conferencia"):
+        divisor_salvo = mapa_metas.get(CHAVE_DIVISOR_CONFERENCIA)
+        try:
+            divisor = max(int(divisor_salvo), 1) if divisor_salvo is not None else obter_separadores_por_conferente()
+        except (TypeError, ValueError):
+            divisor = obter_separadores_por_conferente()
+        meta_conf = math.ceil(presentes_separacao / divisor) if presentes_separacao > 0 else 0
+        return meta_conf, f"1 a cada {divisor} sep."
+    return None, ""
 
 
 @staff_member_required
@@ -31,27 +133,43 @@ def contexto_informativo(request, quadro):
     contagens = {valor: 0 for valor in situacoes.values}
     grupos = {}
     ausentes, banco_horas, pendentes = [], [], []
+    presentes_separacao = 0
+
     for linha in linhas:
         contagens[linha.situacao] = contagens.get(linha.situacao, 0) + 1
         if linha.situacao == situacoes.PRESENTE:
             nome = linha.estacao_registrada or (linha.estacao.nome if linha.estacao_id else "Sem estação")
-            chave = (linha.estacao_id, nome)
+            chave = nome.casefold()
             grupos.setdefault(chave, {"nome": nome, "pessoas": []})["pessoas"].append(linha)
+            if normalizar_chave_operacional(nome).startswith("separacao"):
+                presentes_separacao += 1
         elif linha.situacao == situacoes.AUSENTE:
             ausentes.append(linha)
         elif linha.situacao == situacoes.BANCO_HORAS:
             banco_horas.append(linha)
         elif linha.situacao == situacoes.PENDENTE:
             pendentes.append(linha)
+
+    mapa_metas = obter_mapa_metas_quadro(quadro)
+    estacoes_ordenadas = sorted(grupos.values(), key=lambda g: g["nome"].casefold())
+    for grupo in estacoes_ordenadas:
+        meta, regra = obter_meta_estacao(grupo["nome"], presentes_separacao, mapa_metas)
+        grupo["meta"] = meta
+        grupo["regra"] = regra
+
     total = len(linhas)
-    indicadores = [
-        {
+    indicadores = []
+    for valor, rotulo in situacoes.choices:
+        if valor == situacoes.BANCO_HORAS and contagens.get(valor, 0) == 0:
+            continue
+        if valor == situacoes.PENDENTE and quadro.finalizado:
+            continue
+        indicadores.append({
             "rotulo": rotulo,
             "quantidade": contagens[valor],
             "percentual": contagens[valor] * 100 / total if total else 0,
-        }
-        for valor, rotulo in situacoes.choices
-    ]
+        })
+
     return {
         **admin.site.each_context(request),
         "is_nav_sidebar_enabled": False,
@@ -59,7 +177,7 @@ def contexto_informativo(request, quadro):
         "quadro": quadro,
         "total": total,
         "indicadores": indicadores,
-        "estacoes": sorted(grupos.values(), key=lambda g: g["nome"].casefold()),
+        "estacoes": estacoes_ordenadas,
         "ausentes": ausentes,
         "banco_horas": banco_horas,
         "pendentes": pendentes,

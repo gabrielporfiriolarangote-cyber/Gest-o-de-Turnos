@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic.base import RedirectView
 
 from . import portal, views
 from .informativo_views import informativo_quadro
@@ -8,6 +9,14 @@ from .portal_importacao import importar_colaboradores
 app_name = "operacao"
 
 urlpatterns = [
+    path(
+        "favicon.ico",
+        RedirectView.as_view(
+            url="/static/operacao/favicon-32.png?v=2",
+            permanent=False,
+        ),
+        name="favicon",
+    ),
     path("", portal.inicio, name="inicio"),
     path("entrar/", portal.Entrar.as_view(), name="entrar"),
     path("sair/", portal.Sair.as_view(), name="sair"),

@@ -19,6 +19,9 @@ button,input,select,textarea{font:inherit}input:not([type=checkbox]):not([type=r
 <header id="header" class="portal-bar nao-imprimir"><a href="{% url 'operacao:inicio' %}"><span aria-hidden="true" style="display:inline-block;margin-right:8px;padding:4px 7px;background:#24758b;border-radius:7px">GT</span><strong>Gestão de Turnos</strong></a>
 {% if user.is_authenticated %}<nav class="portal-links" aria-label="Navegação">
 {% if perms.operacao.view_quadrodiario and perms.operacao.view_lancamentodiario %}{% if perms.operacao.change_quadrodiario %}<a href="{% url 'operacao:coordenacao' %}">Operação</a>{% else %}<a href="{% url 'operacao:selecionar_quadro' %}">Lançamento diário</a>{% endif %}{% endif %}
-{% if perms.operacao.view_colaborador %}<a href="{% url 'operacao:colaboradores' %}">Cadastro de colaboradores</a>{% endif %}{% if user.is_staff %}<a href="{% url 'admin:index' %}">Painel administrativo</a>{% endif %}</nav>
+{% if perms.operacao.view_colaborador %}<a href="{% url 'operacao:colaboradores' %}">Cadastro de colaboradores</a>{% endif %}{% if user.is_superuser or perms.operacao.change_quadrodiario %}
+    <a href="{% url 'admin:index' %}">Painel administrativo</a>
+{% endif %}
+</nav>
 <form method="post" action="{% url 'operacao:sair' %}">{% csrf_token %}<button class="button" type="submit">Sair</button></form>{% endif %}</header>
 <main id="content">{% if messages %}<ul class="messagelist">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}{% block content %}{% endblock %}</main></body></html>

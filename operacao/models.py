@@ -48,6 +48,16 @@ class Estacao(models.Model):
         default="",
         help_text="Sigla curta exibida no quadro diário (ex.: AP, CON, SL1). Deve ser única.",
     )
+    meta_fixa = models.PositiveIntegerField(
+        "meta fixa",
+        null=True,
+        blank=True,
+        help_text=(
+            "Quantidade fixa esperada na estação (ex.: Gravação = 8, Retrátil = 4). "
+            "Deixe em branco quando não houver meta fixa (ex.: Separação, Movimentação) "
+            "ou quando usar a regra automática da Conferência (1 a cada 6 na Separação)."
+        ),
+    )
     ativa = models.BooleanField("ativa", default=True)
 
     class Meta:
@@ -286,6 +296,7 @@ class QuadroPrevisto(models.Model):
         return f"{self.cargo} - {self.turno}: {self.quantidade}"
 class QuadroDiario(models.Model):
     reposicoes_registradas = models.JSONField(null=True, blank=True, editable=False)
+    metas_estacoes_registradas = models.JSONField(null=True, blank=True, editable=False)
 
     data = models.DateField("data do turno")
 

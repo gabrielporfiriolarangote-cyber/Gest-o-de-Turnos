@@ -9,7 +9,6 @@ from .models import Estacao, LancamentoDiario, MotivoAusencia, Turno
 class SelecionarQuadroForm(forms.Form):
     data = forms.DateField(
         label="Data",
-        disabled=True,
         widget=forms.DateInput(
             attrs={"type": "date"},
             format="%Y-%m-%d",
@@ -23,11 +22,9 @@ class SelecionarQuadroForm(forms.Form):
         empty_label="Selecione um turno",
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, pode_escolher_data=False, **kwargs):
         super().__init__(*args, **kwargs)
-
-        # Define a data no servidor e ignora alterações enviadas
-        # pelo navegador para este campo desabilitado.
+        self.fields["data"].disabled = not pode_escolher_data
         self.initial["data"] = timezone.localdate()
 
 class SiglaRadioSelect(forms.RadioSelect):
@@ -69,9 +66,16 @@ class LancamentoDiarioForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Situação como botões de opção (rádio).
+        # Situação apenas com Presente e Ausente (mantendo Pendente oculto e legado se já gravado).
+        opcoes_situacao = [
+            (valor, rotulo)
+            for valor, rotulo in self.fields["situacao"].choices
+            if valor != LancamentoDiario.Situacao.BANCO_HORAS
+            or self.instance.situacao == LancamentoDiario.Situacao.BANCO_HORAS
+        ]
+        self.fields["situacao"].choices = opcoes_situacao
         self.fields["situacao"].widget = forms.RadioSelect(
-            choices=self.fields["situacao"].choices
+            choices=opcoes_situacao
         )
 
         motivos = list(
@@ -128,20 +132,23 @@ class LancamentoDiarioForm(forms.ModelForm):
         situacao = dados.get("situacao")
         estacao = dados.get("estacao")
 
-        # Ao mudar de Ausente para outra situação,
-        # remove o motivo antigo automaticamente.
-        if situacao != LancamentoDiario.Situacao.AUSENTE:
+        if situacao == LancamentoDiario.Situacao.PRESENTE:
             dados["motivo_ausencia"] = ""
-
-        if situacao in (
-            LancamentoDiario.Situacao.PRESENTE,
-            LancamentoDiario.Situacao.AUSENTE,
-        ):
             if not estacao:
                 self.add_error(
                     "estacao",
                     "Selecione a estação do dia.",
                 )
+        elif situacao == LancamentoDiario.Situacao.AUSENTE:
+            dados["estacao"] = None
+            if not dados.get("motivo_ausencia"):
+                self.add_error(
+                    "motivo_ausencia",
+                    "Selecione o motivo da ausência.",
+                )
+        else:
+            dados["motivo_ausencia"] = ""
+            dados["estacao"] = None
 
         return dados
 

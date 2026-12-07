@@ -5,7 +5,7 @@
 {% endblock %}
 {% block extrastyle %}{{ block.super }}
 <style>
-.informativo-resumo{--resumo-borda:var(--hairline-color,#d5dbe3);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;margin:14px 0 18px;background:var(--resumo-borda);border:1px solid var(--resumo-borda);border-radius:10px;overflow:hidden}
+.informativo-resumo{--resumo-borda:var(--hairline-color,#d5dbe3);display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:1px;margin:14px 0 18px;background:var(--resumo-borda);border:1px solid var(--resumo-borda);border-radius:10px;overflow:hidden}
 .informativo-resumo .informativo-card{min-width:0;padding:8px 12px;background:var(--body-bg,#fff);overflow-wrap:anywhere}
 .informativo-resumo .informativo-card strong{display:block;font-size:12px;line-height:1.3}
 .informativo-resumo .informativo-card p{margin:3px 0 0;font-size:17px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums}
@@ -60,7 +60,7 @@ h1,h2,h3{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-grou
 <div class="estacoes-informativo">
 {% for estacao in estacoes %}
     <details class="estacao-linha" open>
-        <summary class="estacao-linha-cabecalho" style="display:block">{{ estacao.nome }} — {{ estacao.pessoas|length }}</summary>
+        <summary class="estacao-linha-cabecalho" style="display:block">{{ estacao.nome }} — {{ estacao.pessoas|length }}{% if estacao.meta != None %} (Meta: {{ estacao.meta }}){% endif %}</summary>
         <ul class="estacao-nomes">
             {% for pessoa in estacao.pessoas %}
                 <li>{{ pessoa.nome_registrado }}</li>
@@ -86,8 +86,10 @@ h1,h2,h3{break-after:avoid}tr{break-inside:avoid}thead{display:table-header-grou
 <div class="informativo-scroll"><table class="informativo-tabela"><thead><tr><th>Colaborador</th><th>Cargo</th><th>Motivo</th></tr></thead><tbody>
 {% for pessoa in ausentes %}<tr><td data-label="Colaborador">{{ pessoa.nome_registrado }}</td><td data-label="Cargo">{{ pessoa.cargo_registrado|default:"—" }}</td><td data-label="Motivo">{{ pessoa.motivo_ausencia|default:"Não informado" }}</td></tr>{% empty %}<tr><td colspan="3">Nenhuma ausência registrada.</td></tr>{% endfor %}
 </tbody></table></div>
+{% if banco_horas %}
 <h2>Banco de horas — {{ banco_horas|length }}</h2>
-<ul>{% for pessoa in banco_horas %}<li>{{ pessoa.nome_registrado }} — {{ pessoa.cargo_registrado|default:"—" }}</li>{% empty %}<li>Nenhum registro.</li>{% endfor %}</ul>
+<ul>{% for pessoa in banco_horas %}<li>{{ pessoa.nome_registrado }} — {{ pessoa.cargo_registrado|default:"—" }}</li>{% endfor %}</ul>
+{% endif %}
 
 {% if movimentacoes %}
 <h2>Remanejamentos do dia</h2>
